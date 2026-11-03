@@ -1,0 +1,368 @@
+{
+  "style": "Use case: stylized-concept. ONE optimized MOBILE CHARACTER ICON for an ADULT GAY DATING APP, designed to read instantly at 256x256 and 128x128. Match reference's NEW TAIWANESE protagonist and uncluttered cutout design: clearly adult Taiwanese man age 35, SHORT STRAIGHT BLACK SIDE-PARTED HAIR, naturally almond-shaped dark eyes and subtle epicanthic folds, ROUND FULL CHEEKS, small rounded low-bridge nose, rounded chin, warm light-medium skin, CHUBBY STOCKY adult masculine build and soft round belly, confident warm flirtatious half-smile. Natural Taiwanese appearance, no anime or feline/slit eyes, no exaggerated racial features, no blond or European long-nosed men. Supporting partners also clearly adult Taiwanese men with distinct black hairstyles. Same face across all tags; physique varies only for body-type tags. 1990s Day of the Tentacle-inspired hand-drawn cartoon adventure CHARACTER style, bold dark plum contours, chunky readable shapes, SIMPLE FLAT CEL SHADING, APP SETTINGS PALETTE ONLY for clothes and accents: primary lavender-violet #7E5FE5, muted indigo shadows #675997, soft pink #FF5FA9 collar/cuff accents, cyan #2CB9ED and green #199972 sparingly for supporting character clothes, dark navy #151E27 outlines, natural warm skin, limited palette, few interior lines. Characters' POSE, EXPRESSION and INTERACTION must convey the tag. Large heads and readable hands, tight waist-up busts by default, one decisive gesture and maximum ONE essential prop. Every person exactly TWO ARMS and TWO HANDS, simple anatomically clear poses. Subtle flirtatious adult gay dating chemistry; fitted shirts, open necklines or tank tops. MAXIMUM CLARITY ON PHONE: character silhouette 85% of square, 6% safe padding, no tiny secondary decorations. GENUINELY TRANSPARENT EMPTY BACKGROUND. Absolutely NO SCENERY, room, plants, walls, windows, furniture, decorative hearts or confetti unless the tag specifically needs ONE simple supporting symbol. NO rounded square, frame, circle, colored blob or background panel. Props only if essential, no full environmental scenes. No text, writing, watermark, octopus or tentacles. Important: reference is visual guide, do not import any older busy scenic design. Tag scene:  PALETTE / LGBT IDENTITY OVERRIDE: any purple in the scene means Settings lavender #7E5FE5; any teal means Settings green #199972; use secondary man's shirt soft pink #FF5FA9 or cyan #2CB9ED to separate the pair. Each main character wears ONE clean simple rainbow pride sleeve band, using app .gay colors #D04B36 #E36511 #FFBA00 #00B180 #147AAB #675997. Clear gay romantic male interaction and pride band; avoid decorative rainbow clutter. Online status green, if needed, is #29B327. Background remains genuinely empty transparent. Do not import ANY busy old scenery or full square panel. ",
+  "reference_asset": "available_now.avif",
+  "sizes": [
+    512,
+    256
+  ],
+  "display_size": 256,
+  "format": "AVIF",
+  "quality": 84,
+  "subsampling": "4:4:4",
+  "padding": 32,
+  "transparent": true,
+  "icons": [
+    {
+      "tag": "has_place",
+      "subject": "The chubby adult Taiwanese man beckons an adult male date toward him while holding a small turquoise door edge with his other hand. Only two men and this small door fragment; private place to meet."
+    },
+    {
+      "tag": "has_vehicle",
+      "subject": "The chubby adult Taiwanese man holds car keys high beside his face and invitingly offers his free hand to an adult male date; a small purple steering-wheel segment at lower edge clearly implies his car. No complete car."
+    },
+    {
+      "tag": "owns_home",
+      "subject": "The chubby adult Taiwanese man proudly presents a large key with a simple house-shaped keychain beside his chest, other hand on his hip, confident inviting smile. He owns his home."
+    },
+    {
+      "tag": "has_money",
+      "subject": "The chubby adult Taiwanese man, in an open-neck fitted purple suit jacket, holds a fan of banknotes and gestures generously toward his adult male date, confident inviting smile. Affluent and willing to treat."
+    },
+    {
+      "tag": "seeking_love",
+      "subject": "Two adult Taiwanese men face each other tenderly, the chubby main man gently holds his male date's cheek. One small heart between faces, no other details. Seeking love and affection."
+    },
+    {
+      "tag": "seeking_fun",
+      "subject": "Two adult Taiwanese men share playful mischievous eye contact, the chubby man winks and beckons his male companion closer, relaxed open-neck shirts. Casual flirty date, no romantic heart or props."
+    },
+    {
+      "tag": "seeking_chat",
+      "subject": "Two adult Taiwanese men face each other; the chubby man talks with one expressive open hand and his male companion leans in listening with his chin on his own hand. Tiny empty speech bubble only if needed."
+    },
+    {
+      "tag": "paid_meeting",
+      "subject": "The chubby adult Taiwanese man and his adult male date face each other with knowing warm smiles, banknotes prominently held between their hands. Compensated meeting indicated by money, ordinary clothes."
+    },
+    {
+      "tag": "available_now",
+      "subject": "The chubby adult Taiwanese man looks directly at viewer and beckons with one hand, other hand rests on hip, one small green online dot at shoulder. Ready to meet now, no clock."
+    },
+    {
+      "tag": "night_only",
+      "subject": "The chubby adult Taiwanese man beckons viewer with one hand, other hand on hip, soft cool blue moonlight on one cheek and one small clear crescent moon beside his head. Nighttime meeting invitation, no window or scenery."
+    },
+    {
+      "tag": "clean_hygienic",
+      "subject": "The chubby adult Taiwanese man in a fitted white tank top dries his neck with a small teal towel, freshly groomed hair and clean face, confident welcoming smile. Only one towel, no bubbles or background."
+    },
+    {
+      "tag": "hairless",
+      "subject": "The chubby adult Taiwanese man WITH short straight black head hair wears a low-neck purple tank top showing visibly smooth hairless shoulders and chest. Hands on hips, confident inviting smile. Not bald."
+    },
+    {
+      "tag": "hairy",
+      "subject": "The chubby adult Taiwanese man in an open teal shirt shows clearly visible chest hair and hairy forearms, short beard, one hand holds shirt edge and other rests on hip, inviting smile."
+    },
+    {
+      "tag": "muscular",
+      "subject": "A powerfully stocky muscular version of the adult Taiwanese protagonist in fitted purple tank top flexes ONE large bicep, other hand on hip. Strong shoulders, confident flirtatious smile, two arms only."
+    },
+    {
+      "tag": "chubby",
+      "subject": "The adult Taiwanese protagonist is distinctly plus-size with soft round belly and full cheeks in a snug purple T-shirt, one hand rests on rounded belly and other beckons viewer, proud warm smile."
+    },
+    {
+      "tag": "chill",
+      "subject": "The chubby adult Taiwanese man leans back comfortably with one arm behind his head and other resting on his own hip, relaxed inviting smile, open-neck teal shirt. No sofa or furniture."
+    },
+    {
+      "tag": "fun",
+      "subject": "The chubby adult Taiwanese man laughs with playful teasing eye contact toward a smiling adult male companion, one hand makes an animated inviting gesture, lively fun personality. No party hat or confetti."
+    },
+    {
+      "tag": "respectful",
+      "subject": "Two adult Taiwanese men share warm eye contact; the chubby man offers an open hand gently and waits while his male companion reciprocates comfortably, relaxed respectful space. Clear reciprocal greeting."
+    },
+    {
+      "tag": "no_pressure",
+      "subject": "The chubby adult Taiwanese man gives his male companion a reassuring open-palm take-your-time gesture, gentle calm smile, companion visibly relaxed. Two male busts, no props or hearts."
+    },
+    {
+      "tag": "single",
+      "subject": "One adult Taiwanese man alone, chubby build, hand on own chest and other palm open invitingly, confident available smile, one small solitary heart beside shoulder."
+    },
+    {
+      "tag": "in_relationship",
+      "subject": "Two adult Taiwanese men in an affectionate side hug, chubby main man holds his male partner close, contented mutual gaze, one small linked-heart emblem only."
+    },
+    {
+      "tag": "open_relationship",
+      "subject": "Three adult Taiwanese male busts, chubby main man in center, openly welcomes both male partners with open arms. One small OPEN loop icon with clear gap supports open-relationship intent."
+    },
+    {
+      "tag": "married",
+      "subject": "Two adult Taiwanese husbands warmly face each other and hold their joined hands forward displaying matching GOLD WEDDING RINGS clearly. No wedding scenery."
+    },
+    {
+      "tag": "looking_for_relationship",
+      "subject": "Chubby adult Taiwanese man holds a small pink heart at his chest with one hand, other hand reaches hopefully toward a nearby adult Taiwanese male partner, tender hopeful gaze."
+    },
+    {
+      "tag": "friends_with_benefits",
+      "subject": "Two adult Taiwanese male friends stand close shoulder to shoulder with knowing teasing smiles and casual arms around shoulders, one small wink and tiny playful spark. Easygoing intimate friendship, ordinary fitted clothes."
+    },
+    {
+      "tag": "coffee_date",
+      "subject": "Two adult Taiwanese men lean toward each other with flirtatious eye contact, each holds ONE coffee cup close at chest. Their hands almost touch. No table, cafe or scenery."
+    },
+    {
+      "tag": "dinner_date",
+      "subject": "Two adult Taiwanese men face one another warmly; chubby main man offers his date one forkful from a small dinner plate at lower edge, intimate dinner-date intent. No table, candles or room."
+    },
+    {
+      "tag": "movie_night",
+      "subject": "Two adult Taiwanese men cuddle shoulder to shoulder and share one small popcorn tub between them, smiling toward the same unseen screen. No sofa, cinema, film reels or background."
+    },
+    {
+      "tag": "party",
+      "subject": "Two adult Taiwanese men in fitted open-neck shirts dance close, laughing playfully. One tiny party-popper detail beside shoulder only, no confetti cloud or scenery."
+    },
+    {
+      "tag": "club",
+      "subject": "Two adult Taiwanese men dance closely with flirtatious eye contact, one small purple disco ball above their shoulders with two simple light rays. No nightclub scene."
+    },
+    {
+      "tag": "travel",
+      "subject": "Two adult Taiwanese men stand close, chubby man holds a suitcase handle at lower edge and invites his male companion along with a pointing gesture. One tiny airplane silhouette only."
+    },
+    {
+      "tag": "gym_together",
+      "subject": "Two adult Taiwanese men in fitted purple and teal tank tops smile at each other while the chubby stocky main man offers ONE dumbbell to his male gym buddy. No gym interior."
+    },
+    {
+      "tag": "gaming",
+      "subject": "Two adult Taiwanese men shoulder to shoulder each hold one recognizable game controller, playful competitive smiles, faces large. No sofa, screens or room."
+    },
+    {
+      "tag": "beach",
+      "subject": "Two adult Taiwanese men in purple and teal swim shorts, waist-up crop, one gently offers a small sunscreen bottle to his male date. One small beach-umbrella tip behind shoulder only, no beach scene."
+    },
+    {
+      "tag": "swimming",
+      "subject": "Two adult Taiwanese men with swimming goggles and bare shoulders above ONE simple teal water wave at lower edge, one beckons his male companion, playful gaze. No pool or scenery."
+    },
+    {
+      "tag": "walking",
+      "subject": "Two adult Taiwanese men walking side by side holding hands, chubby main man smiles toward his male date. Compact mid-thigh crop with clearly moving posture, no path, buildings or trees."
+    },
+    {
+      "tag": "top",
+      "subject": "The chubby adult Taiwanese man in open-neck purple shirt stands confidently with direct assertive flirtatious gaze, one hand on hip and other beckons viewer. ONE large clear UP ARROW beside torso supports top role."
+    },
+    {
+      "tag": "bottom",
+      "subject": "The chubby adult Taiwanese man in a fitted teal tank top looks back over his shoulder at an adult male date with an inviting playful smile. ONE clear DOWN ARROW beside torso supports bottom role."
+    },
+    {
+      "tag": "versatile",
+      "subject": "Chubby adult Taiwanese man in center welcomes adult male profiles at both shoulders with open arms, small paired UP and DOWN arrows beside lower torso indicate versatile role. Three large faces maximum."
+    },
+    {
+      "tag": "side",
+      "subject": "Two adult Taiwanese men cuddle cheek to cheek with arms comfortably around shoulders, one small HORIZONTAL double-headed arrow supports side role. No vertical arrows."
+    },
+    {
+      "tag": "romantic",
+      "subject": "The chubby adult Taiwanese man offers ONE red rose to his male date with tender eye contact, hands lightly touch, no extra hearts or scenery."
+    },
+    {
+      "tag": "discreet",
+      "subject": "The chubby adult Taiwanese man in a neatly buttoned purple shirt holds one finger gently to lips in recognizable SHH privacy gesture, other hand at hip. ONE small padlock beside shoulder, one person only."
+    },
+    {
+      "tag": "out",
+      "subject": "The chubby adult Taiwanese man proudly puts arm around his male partner and raises ONE small rainbow flag with other hand, confident joyful eye contact. No parade or background."
+    },
+    {
+      "tag": "open_to_chat",
+      "subject": "The chubby adult Taiwanese man smiles directly at viewer and opens one hand conversationally, other hand rests behind his own neck. ONE small empty speech bubble beside face."
+    },
+    {
+      "tag": "video_call",
+      "subject": "The chubby adult Taiwanese man holds a phone beside face, phone screen shows his adult Taiwanese male partner and one simple video-camera symbol, main man smiles flirtatiously toward phone."
+    },
+    {
+      "tag": "voice_call",
+      "subject": "The chubby adult Taiwanese man holds a phone against ear, relaxed flirty listening smile, other hand rests on hip. ONE simple sound-wave symbol by phone, no other portraits."
+    },
+    {
+      "tag": "texting",
+      "subject": "The chubby adult Taiwanese man looks down smiling knowingly and types on a phone with both thumbs, ONE small empty message bubble with a heart above screen."
+    },
+    {
+      "tag": "meet_in_person",
+      "subject": "Two adult Taiwanese men face each other with warm eye contact and a friendly handshake, chubby main man leans forward welcomingly. Actual first meetup, no setting or symbols."
+    },
+    {
+      "tag": "new_friends",
+      "subject": "Two adult Taiwanese men smile with an enthusiastic friendly fist bump, one small plus sign beside their shoulders. Friendly gay social connection, no background."
+    },
+    {
+      "tag": "language_exchange",
+      "subject": "Two adult Taiwanese men face each other animatedly, one talks with an expressive hand while other points at ONE small phrasebook held between them. One empty exchange bubble, no letters or setting."
+    },
+    {
+      "tag": "at_home",
+      "subject": "Chubby adult Taiwanese man in relaxed open-neck purple shirt holds one small cozy teal cushion to torso and pats it invitingly with other hand, relaxed home-date expression. One tiny house-outline beside shoulder only, no room."
+    },
+    {
+      "tag": "at_hotel",
+      "subject": "Chubby adult Taiwanese man in open-neck shirt holds a large hotel KEYCARD beside face and beckons viewer, small simple bed pictogram on card, no hotel setting."
+    },
+    {
+      "tag": "at_work",
+      "subject": "Chubby adult Taiwanese man in fitted office shirt and loosened tie glances flirtatiously up from ONE small open laptop at lower edge, no desk or room."
+    },
+    {
+      "tag": "traveling",
+      "subject": "Chubby adult Taiwanese man in fitted casual shirt holds passport beside face and suitcase handle at lower edge, inviting smile, currently on a trip. No airport or landscape."
+    },
+    {
+      "tag": "visiting_city",
+      "subject": "Chubby adult Taiwanese man holds ONE unfolded map and looks up curiously at a nearby adult male local, small map pin supports city visitor intent. No skyline or buildings."
+    },
+    {
+      "tag": "local_resident",
+      "subject": "Chubby adult Taiwanese man confidently offers to guide an adult male visitor with an open follow-me gesture, holds ONE small map pin with a house outline at chest, no city scene."
+    },
+    {
+      "tag": "hosting",
+      "subject": "Chubby adult Taiwanese man smiles warmly welcoming an adult male guest, offers ONE cup while other hand gestures invitingly inward, tiny door-handle fragment only."
+    },
+    {
+      "tag": "can_travel",
+      "subject": "Chubby adult Taiwanese man puts a small jacket over shoulder with one hand and holds car keys with other, ready-to-come-to-you playful smile, one tiny directional arrow only."
+    },
+    {
+      "tag": "introvert",
+      "subject": "Chubby adult Taiwanese man in fitted purple sweater peeks shyly over ONE open book, bashful flirty smile and gentle inward shoulders, clear shy personality."
+    },
+    {
+      "tag": "extrovert",
+      "subject": "Chubby adult Taiwanese man opens arms animatedly to two adult Taiwanese male friends at shoulder edges, lively confident grin, sociable connection. Three faces maximum, no props."
+    },
+    {
+      "tag": "adventurous",
+      "subject": "Chubby adult Taiwanese man in fitted sleeveless hiking top confidently reaches a helping hand toward an adult male companion, ONE small compass hangs at neckline, daring playful expression, no landscape."
+    },
+    {
+      "tag": "romantic_soul",
+      "subject": "Chubby adult Taiwanese man places one hand over heart and gazes dreamily toward his male companion, soft blush and ONE tiny heart near cheek, no flowers or scenery."
+    },
+    {
+      "tag": "geek",
+      "subject": "Chubby adult Taiwanese man in fitted purple T-shirt holds ONE small laptop at torso, glances up with clever flirtatious smile, small rocket pictogram on laptop, no setting."
+    },
+    {
+      "tag": "nerd",
+      "subject": "Chubby adult Taiwanese man with angular dark glasses hugs ONE thick book to chest, peers over glasses with shy knowing smile, no stack of books."
+    },
+    {
+      "tag": "sporty",
+      "subject": "Chubby athletic adult Taiwanese man in fitted purple jersey holds ONE sports ball under arm and beckons viewer to join, inviting competitive smile."
+    },
+    {
+      "tag": "foodie",
+      "subject": "Chubby adult Taiwanese man offers ONE forkful of tasty food to his male date with a delighted playful smile, small plate edge at lower margin only."
+    },
+    {
+      "tag": "traveler",
+      "subject": "Chubby adult Taiwanese man wears compact backpack straps and holds ONE rolled map, confidently looks over shoulder inviting his male companion to join, no scenery."
+    },
+    {
+      "tag": "nature_lover",
+      "subject": "Chubby adult Taiwanese man gently holds ONE green leaf beside face, other hand invites his male companion, peaceful affectionate smile, no trees or landscape."
+    },
+    {
+      "tag": "music",
+      "subject": "Two adult Taiwanese men lean close sharing ONE pair of purple headphones, warm smiles, no instruments or notes."
+    },
+    {
+      "tag": "art",
+      "subject": "Chubby adult Taiwanese male artist holds ONE paintbrush while admiring his male muse, tiny palette at lower edge if needed, no easel or background."
+    },
+    {
+      "tag": "photography",
+      "subject": "Chubby adult Taiwanese man lowers ONE camera from face and smiles flirtatiously at his adult male subject, no scenery."
+    },
+    {
+      "tag": "technology",
+      "subject": "Chubby adult Taiwanese man holds ONE small tablet with a large simple chip pictogram and looks up invitingly, no floating circuits or multiple gadgets."
+    },
+    {
+      "tag": "fashion",
+      "subject": "Chubby adult Taiwanese man in sharp fitted open-neck purple jacket poses confidently while his male partner adjusts ONE lapel, expressive faces, no hangers or setting."
+    },
+    {
+      "tag": "movies",
+      "subject": "Chubby adult Taiwanese man holds TWO plain cinema tickets together as ONE prop and invites his male date with eager smile, simple film pictogram on tickets, no writing."
+    },
+    {
+      "tag": "books",
+      "subject": "Two adult Taiwanese men lean close reading ONE open book together, chubby main man points to a page with warm inviting gaze, no furniture."
+    },
+    {
+      "tag": "sports",
+      "subject": "Two adult Taiwanese men in fitted jerseys exchange a playful high five, ONE small ball tucked under main man's other arm, no stadium or trophies."
+    },
+    {
+      "tag": "cooking",
+      "subject": "Chubby adult Taiwanese man in apron over fitted shirt offers ONE tasting spoon to his male date, playful smile, no pot, kitchen or background."
+    },
+    {
+      "tag": "verified_user",
+      "subject": "Chubby adult Taiwanese man confidently shows ONE phone with his matching portrait and a large clear verification CHECK, reassuring smile, other hand on hip."
+    },
+    {
+      "tag": "consent_first",
+      "subject": "Two adult Taiwanese men warmly look into each other's eyes, one offers an open palm and the other willingly places his hand into it, mutually comfortable reciprocal body language. ONE small green check only."
+    },
+    {
+      "tag": "sober",
+      "subject": "Chubby adult Taiwanese man with clear alert eyes confidently smiles while holding ONE glass of water, other hand on hip, one small check secondary, no other drinks."
+    },
+    {
+      "tag": "no_drugs",
+      "subject": "Chubby adult Taiwanese man raises one clear stop palm with calm confident gaze, ONE small crossed-out capsule pictogram beside shoulder, other hand at hip."
+    },
+    {
+      "tag": "no_alcohol",
+      "subject": "Chubby adult Taiwanese man gently raises one refusing palm and holds ONE water glass, ONE small crossed-out wine-glass pictogram beside shoulder, friendly boundary-setting smile."
+    },
+    {
+      "tag": "safe_meeting",
+      "subject": "Two adult Taiwanese men greet with relaxed mutual eye contact, chubby man holds ONE phone with a large safety check, ONE small shield outline beside shoulder, no setting."
+    },
+    {
+      "tag": "public_meeting",
+      "subject": "Two adult Taiwanese men warmly meet side by side and greet, ONE small park-bench fragment at lower edge and simple streetlamp top establish public meeting place, no park scene."
+    }
+  ],
+  "palette": {
+    "source": "../web/src/features/appearance/telegram-presets.json; ../web/src/index.css (.gay)",
+    "primary": "#7E5FE5",
+    "pink": "#FF5FA9",
+    "cyan": "#2CB9ED",
+    "green": "#199972",
+    "outline": "#151E27",
+    "pride": [
+      "#D04B36",
+      "#E36511",
+      "#FFBA00",
+      "#00B180",
+      "#147AAB",
+      "#675997"
+    ]
+  }
+}
