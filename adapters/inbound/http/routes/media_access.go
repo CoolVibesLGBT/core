@@ -1,10 +1,12 @@
 package routes
 
 import (
+	"context"
 	"core/application/ports"
 	"core/application/usecases"
 	"errors"
 	"io/fs"
+	"net/http"
 	pathpkg "path"
 	"path/filepath"
 	"regexp"
@@ -30,7 +32,13 @@ func (s publicStaticFS) Open(name string) (fs.File, error) {
 	return s.FS.Open(name)
 }
 
-func handleMediaFile(service *usecases.MediaAccessService, tokenDecoder ports.UserTokenDecoder) fiber.Handler {
+// RemoteMediaReader supplies remote objects after the route authorizes access.
+type RemoteMediaReader interface {
+	IsRemote(storagePath string) bool
+	Open(ctx context.Context, method, storagePath string, headers http.Header) (*http.Response, error)
+}
+
+func handleMediaFile(service *usecases.MediaAccessService, tokenDecoder ports.UserTokenDecoder, reader RemoteMediaReader) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		requestedPath, originalPrefix, ok := mediaStoragePath(c.Path())
 		if !ok || service == nil {
@@ -52,6 +60,9 @@ func handleMediaFile(service *usecases.MediaAccessService, tokenDecoder ports.Us
 			c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
 		} else {
 			c.Set(fiber.HeaderCacheControl, "private, no-store")
+		}
+		if reader != nil && reader.IsRemote(requestedPath) {
+			return sendS3Media(c, reader, requestedPath)
 		}
 		return c.SendFile(requestedPath)
 	}
@@ -118,4 +129,50 @@ func validMediaStorageStem(stem string) bool {
 	}
 	_, err = uuid.Parse(id)
 	return err == nil
+}
+
+// The same authorization checks protect both local and S3-backed media.
+func sendS3Media(c fiber.Ctx, reader RemoteMediaReader, storagePath string) error {
+	method := http.MethodGet
+	if c.Method() == fiber.MethodHead {
+		method = http.MethodHead
+	}
+	headers := make(http.Header)
+	for _, name := range []string{"Range", "If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since"} {
+		if value := c.Get(name); value != "" {
+			headers.Set(name, value)
+		}
+	}
+	// S3 lacks If-Range support. Returning the whole object for conditional range
+	// requests is valid and avoids combining bytes from different object versions.
+	if c.Get("If-Range") != "" {
+		headers.Del("Range")
+	}
+	response, err := reader.Open(c.Context(), method, storagePath, headers)
+	if err != nil {
+		return c.SendStatus(fiber.StatusBadGateway)
+	}
+	switch response.StatusCode {
+	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified, http.StatusRequestedRangeNotSatisfiable, http.StatusPreconditionFailed:
+		for _, name := range []string{"Content-Type", "Accept-Ranges", "Content-Range", "ETag", "Last-Modified"} {
+			if value := response.Header.Get(name); value != "" {
+				c.Set(name, value)
+			}
+		}
+		c.Status(response.StatusCode)
+		if method == http.MethodHead || response.StatusCode == http.StatusNotModified || response.StatusCode >= 400 {
+			defer response.Body.Close()
+			if method == http.MethodHead && response.ContentLength >= 0 {
+				c.Set("Content-Length", strconv.FormatInt(response.ContentLength, 10))
+			}
+			return nil
+		}
+		return c.SendStream(response.Body, int(response.ContentLength))
+	default:
+		response.Body.Close()
+		if response.StatusCode == http.StatusNotFound {
+			return c.SendStatus(fiber.StatusNotFound)
+		}
+		return c.SendStatus(fiber.StatusBadGateway)
+	}
 }

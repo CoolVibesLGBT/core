@@ -1,9 +1,13 @@
 package repositories
 
 import (
+	"bytes"
+	"context"
 	domainmedia "core/domain/media"
 	"core/helpers"
+	"core/infrastructure/storage"
 	"core/models/media"
+	"core/models/utils"
 	"errors"
 	"io"
 	"os"
@@ -137,5 +141,62 @@ func TestAddMediaCleansUpWhenUploadCloseFails(t *testing.T) {
 	}
 	if files := storedUploadFiles(t); len(files) != 0 {
 		t.Fatalf("failed upload left stored files: %v", files)
+	}
+}
+
+func TestS3MediaVariantsRoundTrip(t *testing.T) {
+	endpoint := os.Getenv("S3_TEST_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("set S3_TEST_ENDPOINT to run against MinIO or S3")
+	}
+	t.Setenv("S3_ENDPOINT", endpoint)
+	t.Setenv("S3_BUCKET", os.Getenv("S3_TEST_BUCKET"))
+	t.Setenv("S3_ACCESS_KEY", os.Getenv("S3_TEST_ACCESS_KEY"))
+	t.Setenv("S3_SECRET_KEY", os.Getenv("S3_TEST_SECRET_KEY"))
+	t.Setenv("S3_REGION", "us-east-1")
+	repository := &MediaRepository{}
+	id := uuid.New()
+	upload := privatePhotoPNG(t)
+	stored := repository.GenerateStoragePath(id, id, media.OwnerUser, media.RolePrivatePhoto, upload.Filename)
+	if !storage.IsRemote(stored) {
+		t.Fatalf("unexpected local path %s", stored)
+	}
+	if err := repository.SaveUploadedFile(upload, stored); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := removeStoredUpload(stored); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := os.Stat(stored); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("permanent local media exists: %v", err)
+	}
+	item := &media.Media{Role: media.RolePrivatePhoto, File: utils.FileMetadata{StoragePath: stored, MimeType: upload.ContentType}}
+	variants, _, _, err := repository.processMediaVariants(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := storage.FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, variant := range []*utils.VariantInfo{variants.Image.Original, variants.Image.Icon, variants.Image.Thumbnail, variants.Image.Small, variants.Image.Medium, variants.Image.Large} {
+		path := "." + variant.URL
+		if !storage.IsRemote(path) {
+			t.Fatalf("unexpected local URL %s", variant.URL)
+		}
+		t.Cleanup(func() {
+			if err := removeStoredUpload(path); err != nil {
+				t.Error(err)
+			}
+		})
+		var data bytes.Buffer
+		if err := client.Download(context.Background(), path, &data); err != nil {
+			t.Fatal(err)
+		}
+		if int64(data.Len()) != variant.Size {
+			t.Fatalf("unexpected size for %s: %d", variant.URL, data.Len())
+		}
 	}
 }

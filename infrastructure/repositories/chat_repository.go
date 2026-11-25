@@ -1,12 +1,14 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	"core/application/ports"
 	"core/application/types"
 	"core/constants"
 	domainmedia "core/domain/media"
 	"core/helpers"
+	"core/infrastructure/storage"
 	"core/models"
 	"core/models/chat"
 	"core/models/notifications"
@@ -1186,7 +1188,7 @@ func (r *ChatRepository) OpenMessage(ctx context.Context, authUser *models.User,
 				return chat.ErrInvalidViewOnce
 			}
 			attachment := message.Attachments[0]
-			data, err := os.ReadFile(attachment.File.StoragePath)
+			data, err := readChatMedia(attachment.File.StoragePath)
 			if err != nil {
 				return constants.ErrViewOnceMediaReadFailed.Format(err)
 			}
@@ -1631,4 +1633,19 @@ func (r *ChatRepository) PublishScheduledMessages(ctx context.Context, now time.
 		}
 	}
 	return result, nil
+}
+
+func readChatMedia(storagePath string) ([]byte, error) {
+	if !storage.IsRemote(storagePath) {
+		return os.ReadFile(storagePath)
+	}
+	client, err := storage.FromEnv()
+	if err != nil {
+		return nil, err
+	}
+	var buffer bytes.Buffer
+	if err := client.Download(context.Background(), storagePath, &buffer); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
 }

@@ -409,7 +409,7 @@ Sohbet, yazıyor/okundu durumları, bildirimler, grup katılımcı değişiklikl
 
 ## Medya ve yayınlama
 
-Yüklenen dosyalar `static/uploads` altında saklanır. Büyük multipart dosyaları geçici diske alınır; uygulamada ürün düzeyinde dosya byte sınırı uygulanmaz. Geçici dizin ve upload diskinde yeterli alan olmalıdır. Görseller ve videolar arka planda işlenir; video işleme poster, farklı çözünürlükler ve kısa önizleme üretir.
+S3 depolama için `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` ve `S3_REGION` ayarlarını backend ortamına ekleyin. S3 etkin olduğunda yeni medya ve işlenmiş varyantları bucket içinde saklanır. Bucket özel kalmalı; medya erişimi mevcut API üzerinden yetkilendirilir. Daha önce yerel diske kaydedilmiş medya `static/uploads` üzerinden okunmaya devam eder. S3 ayarları boşken yerel depolama kullanılır. Büyük multipart dosyaları geçici diske alınır; uygulamada ürün düzeyinde dosya byte sınırı uygulanmaz. Geçici dizin ve upload diskinde yeterli alan olmalıdır. Görseller ve videolar arka planda işlenir; video işleme poster, farklı çözünürlükler ve kısa önizleme üretir.
 
 Özel albüm ve sohbet medyasını indiren istekler yetkili bearer token taşımalıdır. Bu alanları doğrudan herkese açık bir statik sunucuyla servis ederek uygulama erişim denetimini atlamayın.
 

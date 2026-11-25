@@ -15,6 +15,7 @@ import (
 	infraMedia "core/infrastructure/media"
 	"core/infrastructure/repositories"
 	"core/infrastructure/socket"
+	"core/infrastructure/storage"
 	"core/mcp"
 	broadcastworker "core/workers/broadcast"
 	newsworker "core/workers/news"
@@ -23,6 +24,9 @@ import (
 )
 
 func InitializeApp() (*App, error) {
+	if err := storage.ValidateConfiguration(); err != nil {
+		return nil, err
+	}
 	if err := helpers.ValidateUserJWTConfiguration(); err != nil {
 		return nil, err
 	}
@@ -150,6 +154,7 @@ func InitializeApp() (*App, error) {
 		SessionService:        sessionService,
 		SitemapService:        sitemapService,
 		MediaAccessService:    mediaAccessService,
+		RemoteMediaReader:     storage.Reader{},
 		TokenDecoder:          tokenDecoder,
 		TelegramProcessor:     telegramRuntime,
 	})
@@ -186,6 +191,9 @@ func InitializeMCPOnly() (*mcp.MCPServer, error) {
 }
 
 func InitializeMCPOnlyWithCleanup() (*mcp.MCPServer, func() error, error) {
+	if err := storage.ValidateConfiguration(); err != nil {
+		return nil, nil, err
+	}
 	config := ai.NewConfig()
 	client := ai.NewHTTPClient()
 	registry, err := ai.NewRegistry(config, client)

@@ -4,12 +4,14 @@ import (
 	"context"
 	"core/application/ports"
 	"core/application/usecases"
+	"core/infrastructure/storage"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -195,6 +197,78 @@ func TestMediaStoragePathRecognizesGeneratedVariants(t *testing.T) {
 	} {
 		if _, _, ok := mediaStoragePath("/static/uploads/users/u/" + invalidStem + "_landscape_sm.webp"); ok {
 			t.Fatalf("invalid media stem %q was accepted", invalidStem)
+		}
+	}
+}
+
+func TestS3MediaUsesExistingPrivacyAndRangeRoutes(t *testing.T) {
+	endpoint := os.Getenv("S3_TEST_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("set S3_TEST_ENDPOINT to run against MinIO or S3")
+	}
+	t.Setenv("S3_ENDPOINT", endpoint)
+	t.Setenv("S3_BUCKET", os.Getenv("S3_TEST_BUCKET"))
+	t.Setenv("S3_ACCESS_KEY", os.Getenv("S3_TEST_ACCESS_KEY"))
+	t.Setenv("S3_SECRET_KEY", os.Getenv("S3_TEST_SECRET_KEY"))
+	t.Setenv("S3_REGION", "us-east-1")
+	client, err := storage.FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stem := storage.Prefix + "test/" + uuid.NewString()
+	raw, variant := stem+".jpg", stem+"_square_sm.webp"
+	payload := filepath.Join(t.TempDir(), "photo")
+	if err := os.WriteFile(payload, []byte("photo"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{raw, variant} {
+		if err := client.UploadFile(context.Background(), path, payload); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := client.Delete(context.Background(), path); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	repo := &mediaFileAccessFake{ownerID: uuid.New(), viewerID: uuid.New(), approved: true}
+	repo.access = ports.MediaFileAccess{OwnerID: repo.ownerID, OwnerType: "user", Role: "private_photo"}
+	app := NewRouter(Dependencies{MediaAccessService: usecases.NewMediaAccessService(repo, repo), TokenDecoder: mediaTokenDecoderFake{}, RemoteMediaReader: storage.Reader{}}).GetFiber()
+	for _, test := range []struct {
+		method, path, token, byteRange string
+		status                         int
+		body                           string
+	}{
+		{http.MethodGet, variant, "", "", http.StatusNotFound, "Not Found"},
+		{http.MethodGet, raw, "viewer", "", http.StatusNotFound, "Not Found"},
+		{http.MethodGet, variant, "viewer", "", http.StatusOK, "photo"},
+		{http.MethodGet, variant, "viewer", "bytes=0-2", http.StatusPartialContent, "pho"},
+		{http.MethodHead, variant, "viewer", "", http.StatusOK, ""},
+		{http.MethodGet, raw, "owner", "", http.StatusOK, "photo"},
+	} {
+		request := httptest.NewRequest(test.method, strings.TrimPrefix(test.path, "."), nil)
+		if test.token != "" {
+			request.Header.Set("Authorization", "Bearer "+test.token)
+		}
+		if test.byteRange != "" {
+			request.Header.Set("Range", test.byteRange)
+		}
+		response, err := app.Test(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil || response.StatusCode != test.status || string(body) != test.body {
+			t.Fatalf("%s: got %d %q, want %d %q; error %v", test.path, response.StatusCode, body, test.status, test.body, err)
+		}
+		if test.status == http.StatusOK || test.status == http.StatusPartialContent {
+			if response.Header.Get("Cache-Control") != "private, no-store" {
+				t.Fatal("private S3 media is cacheable")
+			}
+		}
+		if test.method == http.MethodHead && response.ContentLength != 5 {
+			t.Fatalf("HEAD content length: %d", response.ContentLength)
 		}
 	}
 }

@@ -64,6 +64,7 @@ type Dependencies struct {
 	SessionService        *usecases.SessionService
 	SitemapService        *usecases.SitemapService
 	MediaAccessService    *usecases.MediaAccessService
+	RemoteMediaReader     RemoteMediaReader
 	TokenDecoder          ports.UserTokenDecoder
 	TelegramProcessor     ports.TelegramUpdateProcessor
 }
@@ -131,7 +132,7 @@ func NewRouter(deps Dependencies) *Router {
 		},
 	))
 
-	r.fiber.Use("/static/uploads", handleMediaFile(deps.MediaAccessService, deps.TokenDecoder))
+	r.fiber.Use("/static/uploads", handleMediaFile(deps.MediaAccessService, deps.TokenDecoder, deps.RemoteMediaReader))
 	r.fiber.Use("/static", static.New(".", static.Config{FS: publicStaticFS{FS: os.DirFS("./static")}}))
 	r.fiber.Use("/static", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusNotFound) })
 
