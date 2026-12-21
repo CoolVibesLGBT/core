@@ -647,8 +647,12 @@ func (r *PostRepository) GetTimeline(filters types.Filter) (postQueryPage, error
 func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, error) {
 	var posts []post.Post
 
+	publicMedia := r.db.Model(&media.Media{}).Select("1").
+		Joins("JOIN file_metadata ON file_metadata.id = medias.file_id").
+		Where("medias.owner_id = posts.id AND medias.owner_type = ? AND medias.is_public = TRUE", media.OwnerPost).
+		Where("(file_metadata.mime_type LIKE ? OR file_metadata.mime_type LIKE ?)", "image/%", "video/%")
+
 	query := r.db.Model(&post.Post{}).
-		//	Joins("INNER JOIN medias ON medias.owner_id = posts.id AND medias.owner_type = ?", "post").
 		Preload("Author").
 		Preload("Author.Avatar").
 		Preload("Author.Avatar.File").
@@ -663,6 +667,7 @@ func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, 
 		Where("post_kind IN ?", []string{string(post.PostKindPost), string(post.PostKindStatus)}).
 		Where("published = ?", true).
 		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Where("EXISTS (?)", publicMedia).
 		Order("posts.public_id DESC").
 		Limit(filters.Limit).
 		Group("posts.id")
