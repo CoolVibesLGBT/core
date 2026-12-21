@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -57,13 +58,13 @@ func TestS3ObjectRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		if response.StatusCode != http.StatusPartialContent {
-			response.Body.Close()
+			_ = response.Body.Close()
 			t.Fatalf("unexpected range status %d", response.StatusCode)
 		}
-		if _, err := io.Copy(&downloaded, response.Body); err != nil {
+		_, copyErr := io.Copy(&downloaded, response.Body)
+		if err := errors.Join(copyErr, response.Body.Close()); err != nil {
 			t.Fatal(err)
 		}
-		response.Body.Close()
 		if downloaded.String() != "hello" {
 			t.Fatal("range content mismatch")
 		}
@@ -71,7 +72,9 @@ func TestS3ObjectRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		response.Body.Close()
+		if err := response.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if response.StatusCode != http.StatusOK || response.ContentLength != size {
 			t.Fatalf("unexpected HEAD response: %d, size %d", response.StatusCode, response.ContentLength)
 		}

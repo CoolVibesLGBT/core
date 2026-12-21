@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -272,6 +273,12 @@ func (r *MediaRepository) MakeSureDirectoryPathExists(path string) error {
 	return os.MkdirAll(dir, os.ModePerm)
 }
 
+func removeMediaTempDir(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		slog.Warn("Could not remove media temporary directory", "error", err)
+	}
+}
+
 func (r *MediaRepository) SaveUploadedFile(file *domainmedia.UploadedFile, path string) (retErr error) {
 	if storage.IsRemote(path) {
 		client, err := storage.FromEnv()
@@ -282,7 +289,7 @@ func (r *MediaRepository) SaveUploadedFile(file *domainmedia.UploadedFile, path 
 		if err != nil {
 			return err
 		}
-		defer os.RemoveAll(dir)
+		defer removeMediaTempDir(dir)
 		localPath := filepath.Join(dir, filepath.Base(path))
 		if err := r.SaveUploadedFile(file, localPath); err != nil {
 			return err
@@ -719,7 +726,7 @@ func (r *MediaRepository) processMediaVariants(item *media.Media) (*utils.FileVa
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		defer os.RemoveAll(dir)
+		defer removeMediaTempDir(dir)
 		originalPath = filepath.Join(dir, filepath.Base(originalPath))
 		file, err := os.Create(originalPath)
 		if err != nil {

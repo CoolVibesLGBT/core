@@ -125,7 +125,7 @@ func (c *Client) request(ctx context.Context, method, key string, query url.Valu
 }
 
 func responseError(resp *http.Response) error {
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var result struct {
 		Code string `xml:"Code"`
 	}
@@ -149,9 +149,8 @@ func (c *Client) Download(ctx context.Context, storagePath string, dst io.Writer
 	if resp.StatusCode != http.StatusOK {
 		return responseError(resp)
 	}
-	defer resp.Body.Close()
-	_, err = io.Copy(dst, resp.Body)
-	return err
+	_, copyErr := io.Copy(dst, resp.Body)
+	return errors.Join(copyErr, resp.Body.Close())
 }
 
 func (c *Client) Delete(ctx context.Context, storagePath string) error {
@@ -174,7 +173,7 @@ func (c *Client) UploadFile(ctx context.Context, storagePath, localPath string) 
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
 		return err
@@ -226,7 +225,7 @@ func (c *Client) multipartUpload(ctx context.Context, key string, file *os.File,
 		UploadID string `xml:"UploadId"`
 	}
 	err = xml.NewDecoder(resp.Body).Decode(&initiation)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if err != nil {
 		return err
 	}
@@ -239,7 +238,7 @@ func (c *Client) multipartUpload(ctx context.Context, key string, file *os.File,
 			abortCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			if reply, err := c.request(abortCtx, http.MethodDelete, key, query, nil, 0, digest(nil), nil); err == nil {
-				reply.Body.Close()
+				_ = reply.Body.Close()
 			}
 		}
 	}()
