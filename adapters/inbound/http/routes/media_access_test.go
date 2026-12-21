@@ -257,8 +257,8 @@ func TestS3MediaUsesExistingPrivacyAndRangeRoutes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		body, err := io.ReadAll(response.Body)
-		response.Body.Close()
+		body, readErr := io.ReadAll(response.Body)
+		err = errors.Join(readErr, response.Body.Close())
 		if err != nil || response.StatusCode != test.status || string(body) != test.body {
 			t.Fatalf("%s: got %d %q, want %d %q; error %v", test.path, response.StatusCode, body, test.status, test.body, err)
 		}

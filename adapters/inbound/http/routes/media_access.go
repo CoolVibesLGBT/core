@@ -161,7 +161,7 @@ func sendS3Media(c fiber.Ctx, reader RemoteMediaReader, storagePath string) erro
 		}
 		c.Status(response.StatusCode)
 		if method == http.MethodHead || response.StatusCode == http.StatusNotModified || response.StatusCode >= 400 {
-			defer response.Body.Close()
+			defer func() { _ = response.Body.Close() }()
 			if method == http.MethodHead && response.ContentLength >= 0 {
 				c.Set("Content-Length", strconv.FormatInt(response.ContentLength, 10))
 			}
@@ -169,7 +169,7 @@ func sendS3Media(c fiber.Ctx, reader RemoteMediaReader, storagePath string) erro
 		}
 		return c.SendStream(response.Body, int(response.ContentLength))
 	default:
-		response.Body.Close()
+		_ = response.Body.Close()
 		if response.StatusCode == http.StatusNotFound {
 			return c.SendStatus(fiber.StatusNotFound)
 		}

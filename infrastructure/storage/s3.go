@@ -257,7 +257,7 @@ func (c *Client) multipartUpload(ctx context.Context, key string, file *os.File,
 			return err
 		}
 		etag := resp.Header.Get("ETag")
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if etag == "" {
 			return errors.New("S3 returned an empty part ETag")
 		}
@@ -274,7 +274,7 @@ func (c *Client) multipartUpload(ctx context.Context, key string, file *os.File,
 	if resp.StatusCode != http.StatusOK {
 		return responseError(resp)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var result struct {
 		XMLName xml.Name
 		Code    string `xml:"Code"`
