@@ -9,14 +9,16 @@ import (
 // ID intentionally mirrors PublicID for clients that still use the legacy
 // `id` key. Neither field contains the user's database UUID.
 type PublicUserSummary struct {
-	ID          SnowflakeID         `json:"id"`
-	PublicID    SnowflakeID         `json:"public_id"`
-	UserName    string              `json:"username"`
-	DisplayName string              `json:"displayname"`
-	Bio         map[string]string   `json:"bio,omitempty"`
-	IsOnline    bool                `json:"is_online"`
-	Location    *PublicUserLocation `json:"location,omitempty"`
-	Avatar      *PublicUserMedia    `json:"avatar,omitempty"`
+	Compatibility *int                `json:"compatibility,omitempty"`
+	Age           int                 `json:"age,omitempty"`
+	ID            SnowflakeID         `json:"id"`
+	PublicID      SnowflakeID         `json:"public_id"`
+	UserName      string              `json:"username"`
+	DisplayName   string              `json:"displayname"`
+	Bio           map[string]string   `json:"bio,omitempty"`
+	IsOnline      bool                `json:"is_online"`
+	Location      *PublicUserLocation `json:"location,omitempty"`
+	Avatar        *PublicUserMedia    `json:"avatar,omitempty"`
 }
 
 // PublicUserProfile is the public profile boundary. Account credentials,
@@ -29,7 +31,7 @@ type PublicUserProfile struct {
 	DisplayName     string                `json:"displayname"`
 	Bio             map[string]string     `json:"bio,omitempty"`
 	Website         string                `json:"website,omitempty"`
-	DateOfBirth     *time.Time            `json:"date_of_birth,omitempty"`
+	Age             int                   `json:"age,omitempty"`
 	PrivacyLevel    string                `json:"privacy_level"`
 	IsOnline        bool                  `json:"is_online"`
 	IsPremium       bool                  `json:"is_premium"`

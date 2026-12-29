@@ -38,6 +38,7 @@ type UserRepository struct {
 	notificationRepo *NotificationRepository
 	snowFlakeNode    *helpers.Node
 	geoipDB          *maxminddb.Reader
+	premiumGateway   ports.PremiumGateway
 }
 
 var (
@@ -63,8 +64,18 @@ func (r *UserRepository) Node() *helpers.Node {
 	return r.snowFlakeNode
 }
 
-func NewUserRepository(db *gorm.DB, geoipDB *maxminddb.Reader, snowFlakeNode *helpers.Node, engagementRepo *EngagementRepository, notificationRepo *NotificationRepository) *UserRepository {
-	return &UserRepository{db: db, geoipDB: geoipDB, snowFlakeNode: snowFlakeNode, engagementRepo: engagementRepo, notificationRepo: notificationRepo}
+type UserRepositoryOption func(*UserRepository)
+
+func WithPremiumGateway(gateway ports.PremiumGateway) UserRepositoryOption {
+	return func(r *UserRepository) { r.premiumGateway = gateway }
+}
+
+func NewUserRepository(db *gorm.DB, geoipDB *maxminddb.Reader, snowFlakeNode *helpers.Node, engagementRepo *EngagementRepository, notificationRepo *NotificationRepository, options ...UserRepositoryOption) *UserRepository {
+	r := &UserRepository{db: db, geoipDB: geoipDB, snowFlakeNode: snowFlakeNode, engagementRepo: engagementRepo, notificationRepo: notificationRepo}
+	for _, option := range options {
+		option(r)
+	}
+	return r
 }
 
 func (r *UserRepository) TestUser() error {
@@ -199,7 +210,7 @@ func (r *UserRepository) userProfileProjectionQuery(ctx context.Context, usernam
 			'' AS website,
 			users.date_of_birth,
 			users.privacy_level,
-			users.is_online,
+			(users.is_online AND NOT users.hide_online_status) AS is_online,
 			users.is_premium,
 			users.created_at,
 			users.default_language,
@@ -238,6 +249,7 @@ func (r *UserRepository) userProfileProjectionQuery(ctx context.Context, usernam
 			  ON profile_location.contentable_id = users.id
 			 AND profile_location.contentable_type = ?
 			 AND profile_location.deleted_at IS NULL
+             AND users.hide_nearby = FALSE
 		`, utils.LocationOwnerUser).
 		Joins("LEFT JOIN medias AS avatar_media ON avatar_media.id = users.avatar_id").
 		Joins("LEFT JOIN file_metadata AS avatar_file ON avatar_file.id = avatar_media.file_id").
@@ -288,7 +300,8 @@ func (r *UserRepository) publicUserSearchProjectionQuery(filters types.Filter) *
 			users.user_name,
 			users.display_name,
 			users.bio,
-			users.is_online,
+            users.date_of_birth,
+			(users.is_online AND NOT users.hide_online_status) AS is_online,
 			profile_location.display AS location_display,
 			profile_location.city AS location_city,
 			profile_location.region AS location_region,
@@ -301,10 +314,11 @@ func (r *UserRepository) publicUserSearchProjectionQuery(filters types.Filter) *
 			  ON profile_location.contentable_id = users.id
 			 AND profile_location.contentable_type = ?
 			 AND profile_location.deleted_at IS NULL
+             AND users.hide_nearby = FALSE
 		`, utils.LocationOwnerUser).
 		Joins("LEFT JOIN medias AS avatar_media ON avatar_media.id = users.avatar_id").
 		Joins("LEFT JOIN file_metadata AS avatar_file ON avatar_file.id = avatar_media.file_id")
-	db = publicUserVisibilityScope(db)
+	db = excludeBlockedProfiles(publicUserVisibilityScope(db), filters.AuthUser)
 
 	if filters.Domain != nil {
 		domain := strings.TrimSpace(string(*filters.Domain))
@@ -334,6 +348,7 @@ func (r *UserRepository) publicUserSearchProjectionQuery(filters types.Filter) *
 // query adapter (profile, search, matches) applies the same account filters.
 func publicUserVisibilityScope(db *gorm.DB) *gorm.DB {
 	return db.
+		Where("(users.date_of_birth IS NULL OR users.date_of_birth <= ?)", domainuser.LatestAdultBirthDate(time.Now())).
 		Where("users.deleted_at IS NULL").
 		Where("users.is_bot = ?", false).
 		Where("users.user_role NOT IN ?", []constants.UserRole{
@@ -352,7 +367,7 @@ func (row publicUserProjectionRow) profileView() types.PublicUserProfile {
 		DisplayName:     row.DisplayName,
 		Bio:             projectionLocalizedString(row.Bio),
 		Website:         row.Website,
-		DateOfBirth:     row.DateOfBirth,
+		Age:             domainuser.PublicAge(row.DateOfBirth, time.Now()),
 		PrivacyLevel:    row.PrivacyLevel,
 		IsOnline:        row.IsOnline,
 		IsPremium:       row.IsPremium,
@@ -377,6 +392,7 @@ func (row publicUserProjectionRow) profileView() types.PublicUserProfile {
 
 func (row publicUserProjectionRow) summaryView() types.PublicUserSummary {
 	return types.PublicUserSummary{
+		Age:         domainuser.PublicAge(row.DateOfBirth, time.Now()),
 		ID:          types.SnowflakeID(row.PublicID),
 		PublicID:    types.SnowflakeID(row.PublicID),
 		UserName:    row.UserName,
@@ -620,7 +636,26 @@ func translateUserProfileUpdateError(err error) error {
 }
 
 func userProfileUpdateValues(update ports.UserProfileUpdate) map[string]interface{} {
-	values := make(map[string]interface{}, 8)
+	values := make(map[string]interface{}, 12)
+	if update.HideOnlineStatus != nil {
+		values["hide_online_status"] = *update.HideOnlineStatus
+		values["is_online"] = gorm.Expr("NOT ? AND COALESCE(socket_id, '') <> ''", *update.HideOnlineStatus)
+		if *update.HideOnlineStatus {
+			values["last_online"] = nil
+		}
+	}
+	if update.HideNearby != nil {
+		values["hide_nearby"] = *update.HideNearby
+	}
+	if update.MuteChatNotifications != nil {
+		values["mute_chat_notifications"] = *update.MuteChatNotifications
+	}
+	if update.MutePushNotifications != nil {
+		values["mute_push_notifications"] = *update.MutePushNotifications
+		if *update.MutePushNotifications {
+			values["subscriptions"] = datatypes.JSON("[]")
+		}
+	}
 	if update.UserName != nil {
 		values["user_name"] = *update.UserName
 	}
@@ -659,9 +694,7 @@ func (r *UserRepository) DeleteUser(filters types.Filter) error {
 		db = db.WithContext(filters.Context)
 	}
 
-	return db.
-		Where("id = ?", userID).
-		Delete(&models.User{}).Error
+	return r.deleteWithMembership(db, userID)
 }
 
 func deleteUserID(filters types.Filter) (uuid.UUID, error) {
@@ -683,25 +716,18 @@ func (r *UserRepository) LoginViaToken(token string) error {
 }
 
 func (r *UserRepository) GetByID(userID uuid.UUID) (*models.User, error) {
-	var u models.User
-
-	err :=
-		r.db.
-			Preload("Avatar.File").
-			Preload("Engagements").
-			Preload("Engagements.EngagementDetails").
-			Preload("Engagements.EngagementDetails.Engager").
-			Preload("Engagements.EngagementDetails.Engagee").
-			Preload("Engagements.EngagementDetails.Engager.Avatar.File").
-			Preload("Engagements.EngagementDetails.Engagee.Cover.File").
-			Preload("Cover.File").
-			Preload("Location").
-			First(&u, "id = ?", userID).Error
-
+	// Account responses only need aggregate counts. Loading every engagement
+	// and its participants here made login scale with a profile's entire history.
+	var owner models.User
+	err := r.db.Preload("Avatar.File").Preload("Cover.File").
+		Preload("Engagements").Preload("Location").First(&owner, "id = ?", userID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ports.ErrNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &u, nil
+	return &owner, nil
 }
 
 func (r *UserRepository) GetUserUUIDByPublicID(ctx context.Context, publicID int64) (uuid.UUID, error) {
@@ -719,16 +745,19 @@ func (r *UserRepository) GetUserUUIDByPublicID(ctx context.Context, publicID int
 // GetSessionUserByPublicID keeps the authentication hot path deliberately
 // small. Authorization needs identity, role and the lightweight profile; it
 // must not hydrate the user's complete engagement graph on every HTTP call.
-func (r *UserRepository) GetSessionUserByPublicID(ctx context.Context, publicID int64) (*ports.SessionUser, error) {
+func (r *UserRepository) GetSessionUserByPublicID(ctx context.Context, identity ports.SessionIdentity) (*ports.SessionUser, error) {
 	var user ports.SessionUser
-	if err := r.sessionUserQuery(publicID).WithContext(ctx).
+	if err := r.sessionUserQuery(identity).WithContext(ctx).
 		Take(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ports.ErrNotFound
+		}
 		return nil, err
 	}
 	return &user, nil
 }
 
-func (r *UserRepository) sessionUserQuery(publicID int64) *gorm.DB {
+func (r *UserRepository) sessionUserQuery(identity ports.SessionIdentity) *gorm.DB {
 	locationExists := repositorySubquery(r.db).Model(&utils.Location{}).
 		Select("COUNT(*) > 0").Where("contentable_type = ? AND contentable_id = users.id", utils.LocationOwnerUser)
 	return r.db.
@@ -746,7 +775,9 @@ func (r *UserRepository) sessionUserQuery(publicID int64) *gorm.DB {
 			users.balance,
 			(?) AS has_location
 		`, locationExists).
-		Where("users.public_id = ?", publicID).
+		Where("users.public_id = ? AND users.id = ?", identity.PublicID, identity.UserID).
+		Where("(users.date_of_birth IS NULL OR users.date_of_birth <= ?)", domainuser.LatestAdultBirthDate(time.Now())).
+		Where("NOT EXISTS (?)", repositorySubquery(r.db).Model(&models.RevokedSession{}).Select("1").Where("session_key = ?", identity.Key)).
 		Where("users.deleted_at IS NULL").
 		Where("users.is_bot = FALSE").
 		Where("users.user_role NOT IN ?", []constants.UserRole{
@@ -931,8 +962,8 @@ func (r *UserRepository) UpsertUserPreference(ctx context.Context, userID uuid.U
 	if userID == uuid.Nil {
 		return constants.ErrAuthenticatedUserRequired
 	}
-	var pref models.PreferencesData
-	if err := r.db.WithContext(queryContext(ctx)).Model(&models.Preferences{}).Select("data").First(&pref).Error; err != nil {
+	pref, err := preferenceCatalog(r.db.WithContext(queryContext(ctx)))
+	if err != nil {
 		return err
 	}
 
@@ -991,7 +1022,9 @@ func updatePreferenceFlags(encoded string, category models.PreferenceCategory, s
 		flags.SetBytes(bytes)
 	}
 
-	if !category.AllowMultiple {
+	// Removing a stale choice must not clear a different option selected
+	// on another device. Only enabling a choice excludes siblings.
+	if enabled && !category.AllowMultiple {
 		for _, item := range category.Items {
 			if item.BitIndex < 0 || item.BitIndex > 1_000_000 {
 				return "", constants.ErrStoredPreferenceBitIndexInvalid
@@ -1012,7 +1045,12 @@ func updatePreferenceFlags(encoded string, category models.PreferenceCategory, s
 }
 
 const nearbyPointSQL = "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography"
-const nearbyDistanceSQL = "nearby_locations.location_point <-> " + nearbyPointSQL
+
+// Use the same grid for the marker, distance cursor, and KNN ordering.
+// Rounding only the marker would still leak exact distances in the cursor.
+// Keep the expression in sync with idx_locations_user_discovery_grid_gist.
+const nearbyGridSQL = "(ST_SnapToGrid(nearby_locations.location_point::geometry, 0.01)::geography)"
+const nearbyDistanceSQL = nearbyGridSQL + " <-> " + nearbyPointSQL
 
 type nearbyUserRow struct {
 	PublicID       int64          `gorm:"column:public_id"`
@@ -1059,6 +1097,8 @@ func (r *UserRepository) nearbyUsersBaseQuery(filters types.Filter) *gorm.DB {
 			constants.UserRolePending,
 		}).
 		Where("users.privacy_level = ?", constants.PrivacyPublic).
+		Where("users.hide_nearby = FALSE").
+		Where("(users.date_of_birth IS NULL OR users.date_of_birth <= ?)", domainuser.LatestAdultBirthDate(time.Now())).
 		Limit(nearbyUsersLimit(filters.Limit))
 
 	if filters.Domain != nil {
@@ -1069,31 +1109,38 @@ func (r *UserRepository) nearbyUsersBaseQuery(filters types.Filter) *gorm.DB {
 	}
 
 	if filters.AuthUser != nil {
+		query = query.Where("users.id <> ?", filters.AuthUser.ID)
+	}
+	return excludeBlockedProfiles(query, filters.AuthUser)
+}
+
+func excludeBlockedProfiles(query *gorm.DB, actor *types.Actor) *gorm.DB {
+	if actor != nil {
 		blocks := repositorySubquery(query).Model(&models.EngagementDetail{}).Table("engagement_details AS nearby_blocks").
 			Where("nearby_blocks.kind IN ?", []models.EngagementKind{models.EngagementKindBlocking, models.EngagementKindBlockedBy})
-		outgoing := blocks.Session(&gorm.Session{}).Select("nearby_blocks.engagee_id").Where("nearby_blocks.engagee_id IS NOT NULL").Where("nearby_blocks.engager_id = ?", filters.AuthUser.ID)
-		incoming := blocks.Session(&gorm.Session{}).Select("nearby_blocks.engager_id").Where("nearby_blocks.engagee_id = ?", filters.AuthUser.ID)
-		query = query.Where("users.id <> ?", filters.AuthUser.ID).
+		outgoing := blocks.Session(&gorm.Session{}).Select("nearby_blocks.engagee_id").Where("nearby_blocks.engagee_id IS NOT NULL").Where("nearby_blocks.engager_id = ?", actor.ID)
+		incoming := blocks.Session(&gorm.Session{}).Select("nearby_blocks.engager_id").Where("nearby_blocks.engagee_id = ?", actor.ID)
+		query = query.
 			Where("users.id NOT IN (?)", outgoing).Where("users.id NOT IN (?)", incoming)
 	}
 
 	return query
 }
 
-func nearbyUserProjection(locationAlias string, includeDistance bool) string {
+func nearbyUserProjection(includeDistance bool) string {
 	projection := fmt.Sprintf(`
 		users.public_id,
 		users.user_name,
 		users.display_name,
 		users.date_of_birth,
-		users.is_online,
+		(users.is_online AND NOT users.hide_online_status) AS is_online,
 		users.is_premium,
-		ST_Y(%[1]s.location_point::geometry) AS latitude,
-		ST_X(%[1]s.location_point::geometry) AS longitude,
+		ST_Y(%[1]s::geometry) AS latitude,
+		ST_X(%[1]s::geometry) AS longitude,
 		avatar_media.public_id AS avatar_public_id,
 		avatar_file.url AS avatar_url,
 		avatar_file.variants AS avatar_variants
-	`, locationAlias)
+	`, nearbyGridSQL)
 	if includeDistance {
 		projection += ", " + nearbyDistanceSQL + " AS distance"
 	}
@@ -1107,7 +1154,7 @@ func (r *UserRepository) nearbyUsersLocationQuery(filters types.Filter, lat, lng
 			AND nearby_locations.contentable_type = 'user'
 			AND nearby_locations.deleted_at IS NULL
 			AND nearby_locations.location_point IS NOT NULL`).
-		Select(nearbyUserProjection("nearby_locations", true), lng, lat)
+		Select(nearbyUserProjection(true), lng, lat)
 
 	if filters.Cursor != nil {
 		if filters.Distance == nil {
@@ -1127,17 +1174,22 @@ func (r *UserRepository) nearbyUsersLocationQuery(filters types.Filter, lat, lng
 }
 
 func (r *UserRepository) nearbyUsersWithoutLocationQuery(filters types.Filter) *gorm.DB {
-	query := r.nearbyUsersBaseQuery(filters).
-		Joins(`LEFT JOIN locations AS nearby_locations
-			ON nearby_locations.contentable_id = users.id
-			AND nearby_locations.contentable_type = 'user'
-			AND nearby_locations.deleted_at IS NULL`).
-		Select(nearbyUserProjection("nearby_locations", false)).
-		Order("users.public_id ASC")
+	query := r.nearbyUsersBaseQuery(filters).Order("users.public_id ASC")
 	if filters.Cursor != nil {
 		query = query.Where("users.public_id > ?", *filters.Cursor)
 	}
-	return query
+	if filters.AuthUser == nil {
+		// Landing-page suggestions are public summaries only. Guests cannot
+		// use an arbitrary map center to infer profile coordinates.
+		return query.Select(`users.public_id, users.user_name, users.display_name,
+            users.date_of_birth, users.is_premium, avatar_media.public_id AS avatar_public_id,
+            avatar_file.url AS avatar_url, avatar_file.variants AS avatar_variants`)
+	}
+	return query.Joins(`LEFT JOIN locations AS nearby_locations
+			ON nearby_locations.contentable_id = users.id
+			AND nearby_locations.contentable_type = 'user'
+			AND nearby_locations.deleted_at IS NULL`).
+		Select(nearbyUserProjection(false))
 }
 
 func nearbyUsersFromRows(rows []nearbyUserRow) []types.NearbyUser {
@@ -1147,7 +1199,7 @@ func nearbyUsersFromRows(rows []nearbyUserRow) []types.NearbyUser {
 			PublicID:    types.SnowflakeID(row.PublicID),
 			UserName:    row.UserName,
 			DisplayName: row.DisplayName,
-			DateOfBirth: row.DateOfBirth,
+			Age:         domainuser.PublicAge(row.DateOfBirth, time.Now()),
 			IsOnline:    row.IsOnline,
 			IsPremium:   row.IsPremium,
 		}
@@ -1170,11 +1222,11 @@ func nearbyUsersFromRows(rows []nearbyUserRow) []types.NearbyUser {
 }
 
 func (r *UserRepository) authenticatedCoordinates(filters types.Filter) (float64, float64, bool, error) {
-	if filters.Latitude != nil && filters.Longitude != nil {
-		return *filters.Latitude, *filters.Longitude, true, nil
-	}
 	if filters.AuthUser == nil {
 		return 0, 0, false, nil
+	}
+	if filters.Latitude != nil && filters.Longitude != nil {
+		return *filters.Latitude, *filters.Longitude, true, nil
 	}
 
 	var coordinates struct {
@@ -1331,7 +1383,7 @@ func (r *UserRepository) UpdateUserSocket(userID int64, socketID string) error {
 	now := time.Now()
 
 	updateData := map[string]interface{}{
-		"last_online": now,
+		"last_online": gorm.Expr("CASE WHEN hide_online_status THEN NULL ELSE ?::timestamptz END", now),
 		"socket_id":   socketID,
 	}
 	result := r.db.Model(&models.User{}).Where("public_id = ?", userID).Updates(updateData)
@@ -1342,31 +1394,31 @@ func (r *UserRepository) UpdateUserSocket(userID int64, socketID string) error {
 	return nil
 }
 
-func (r *UserRepository) FetchUserNotifications(ctx context.Context, auth_user *models.User, cursor *time.Time, limit int) (items []*notifications.Notification, nextCursor *time.Time, err error) {
+func (r *UserRepository) FetchUserNotifications(ctx context.Context, auth_user *models.User, cursor *types.MatchListCursor, limit int) (items []*notifications.Notification, nextCursor *types.MatchListCursor, err error) {
 
-	db := r.db.WithContext(ctx).
-		Where("user_id = ?", auth_user.ID).
-		Order("created_at DESC").
-		Limit(limit + 1). // +1 => daha fazla var mı görmek için
-		Preload("Sender.Avatar.File")
-
-	if cursor != nil {
-		db = db.Where("created_at < ?", *cursor)
+	if auth_user == nil || auth_user.ID == uuid.Nil {
+		return nil, nil, constants.ErrUserUnauthorized
 	}
-
+	limit = normalizedMatchLimit(limit)
+	db := visibleNotifications(r.db.WithContext(ctx), auth_user.ID).
+		Order("created_at DESC, id DESC").Limit(limit+1).
+		Preload("Sender.Avatar", "is_public = TRUE").Preload("Sender.Avatar.File")
+	if cursor != nil {
+		if cursor.DetailID == uuid.Nil {
+			db = db.Where("created_at < ?", cursor.OccurredAt)
+		} else {
+			db = db.Where("(created_at, id) < (?, ?)", cursor.OccurredAt, cursor.DetailID)
+		}
+	}
+	items = make([]*notifications.Notification, 0, limit+1)
 	if err := db.Find(&items).Error; err != nil {
 		return nil, nil, err
 	}
-
-	// Eğer fazla varsa next cursor üret
 	if len(items) > limit {
-		last := items[limit]
-		items = items[:limit]        // fazlayı çıkar
-		nextCursor = &last.CreatedAt // bir sonraki cursor bu
-	} else {
-		nextCursor = nil // daha fazla yok
+		items = items[:limit]
+		last := items[len(items)-1]
+		nextCursor = &types.MatchListCursor{OccurredAt: last.CreatedAt, DetailID: last.ID}
 	}
-
 	return items, nextCursor, nil
 }
 

@@ -700,14 +700,24 @@ func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, 
 func (r *PostRepository) GetPostsByKind(filters types.Filter) (postQueryPage, error) {
 	var posts []post.Post
 
+	limit := filters.Limit
+	if limit <= 0 {
+		limit = constants.DEFAULT_LIMIT
+	}
+	if limit > constants.MAXIMUM_LIMIT {
+		limit = constants.MAXIMUM_LIMIT
+	}
+	filters.Limit = limit + 1
 	query := r.postsByKindQuery(filters)
-
+	if filters.Context != nil {
+		query = query.WithContext(filters.Context)
+	}
 	if err := query.Find(&posts).Error; err != nil {
 		return postQueryPage{}, err
 	}
-
 	var nextCursor *string
-	if len(posts) > 0 {
+	if len(posts) > limit {
+		posts = posts[:limit]
 		var cursorErr error
 		nextCursor, cursorErr = types.NewPublicIDCursor(posts[len(posts)-1].PublicID)
 		if cursorErr != nil {
@@ -759,6 +769,9 @@ func (r *PostRepository) postsByKindQuery(filters types.Filter) *gorm.DB {
 
 	if filters.PostKind == post.PostKindStory {
 		query = query.Where("created_at > ?", time.Now().Add(-24*time.Hour))
+	}
+	if filters.PostKind == post.PostKindCheckIn {
+		query = checkInScope(query, filters)
 	}
 
 	if filters.Cursor != nil {
@@ -1190,6 +1203,30 @@ func (r *PostRepository) transactionScoped(db *gorm.DB) *PostRepository {
 	return &scoped
 }
 
+// Validate the same reaction document for chat and public posts without
+// decoding unrelated event, check-in or article metadata through float64.
+func validatedPostExtras(values []string) (datatypes.JSON, error) {
+	if len(values) == 0 || (len(values) == 1 && values[0] == "") {
+		return nil, nil
+	}
+	var fields map[string]json.RawMessage
+	if len(values) != 1 || json.Unmarshal([]byte(values[0]), &fields) != nil || fields == nil {
+		return nil, constants.ErrInvalidInput
+	}
+	if raw, exists := fields["emoticon"]; exists {
+		document, err := chat.ParseEmoticonExtras([]string{`{"emoticon":` + string(raw) + `}`})
+		if err != nil || document == nil {
+			return nil, constants.ErrInvalidInput
+		}
+		normalized, err := json.Marshal(document)
+		if err != nil {
+			return nil, err
+		}
+		fields["emoticon"] = normalized
+	}
+	return json.Marshal(fields)
+}
+
 func (r *PostRepository) CreateContentablePost(ctx context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User, contentableType string, contentableID *uuid.UUID) (createdPost *post.Post, retErr error) {
 	createdMediaPaths := make([]string, 0, len(files))
 	committed := false
@@ -1290,7 +1327,6 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 		Town            string  `form:"location[town]"`
 		Postcode        string  `form:"location[postcode]"`
 		Country         string  `form:"location[country]"`
-		Extras          string  `form:"extras"`
 		Metadata        string  `form:"metadata"`
 	}
 
@@ -1599,18 +1635,11 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 	}
 	newPost.Hashtags = hashtagItems
 
-	if postForm.Extras != "" {
-		var extras any
-		if err := json.Unmarshal([]byte(postForm.Extras), &extras); err != nil {
-			return nil, err
-		}
-		extrasBytes, err := json.Marshal(extras)
-		if err != nil {
-			return nil, err
-		}
-		newPost.Extras = datatypes.JSON(extrasBytes)
-
+	extras, err := validatedPostExtras(values["extras"])
+	if err != nil {
+		return nil, err
 	}
+	newPost.Extras = extras
 
 	if postForm.Metadata != "" {
 		var metadata any

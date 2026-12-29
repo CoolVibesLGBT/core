@@ -168,12 +168,9 @@ func assertGroupAddedNotifications(t *testing.T, repo *ChatRepository, sender, r
 
 func TestAddParticipantRollsBackWhenNotificationCannotBeQueuedIntegration(t *testing.T) {
 	repo, owner, _, outsider, entity := groupParticipantFixture(t)
-	if err := repo.db.Exec("DROP TABLE notification_deliveries").Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.AddParticipant(context.Background(), &owner, entity.ID, outsider.ID); err == nil {
-		t.Fatal("expected queue persistence failure")
-	}
+	rejectNotificationDeliveries(t, repo.db)
+	err := repo.AddParticipant(context.Background(), &owner, entity.ID, outsider.ID)
+	requireDeliveryRejection(t, err)
 	var count int64
 	if err := repo.db.Model(&chat.ChatParticipant{}).Where("chat_id = ? AND user_id = ?", entity.ID, outsider.ID).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("membership was not rolled back: count=%d, error=%v", count, err)

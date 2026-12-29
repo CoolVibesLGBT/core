@@ -9,7 +9,7 @@ import (
 func TestSessionUserQueryUsesOneNarrowProjection(t *testing.T) {
 	db := newDryRunTaxonomyDB(t)
 	repo := &UserRepository{db: db}
-	query := repo.sessionUserQuery(42)
+	query := repo.sessionUserQuery(ports.SessionIdentity{PublicID: 42, Key: "test-session"})
 	var user ports.SessionUser
 	result := query.Find(&user)
 	if result.Error != nil {
@@ -32,6 +32,8 @@ func TestSessionUserQueryUsesOneNarrowProjection(t *testing.T) {
 		"users.deleted_at is null",
 		"users.is_bot = false",
 		"users.user_role not in",
+		"not exists (select 1 from \"revoked_sessions\" where session_key =",
+		"and users.id =",
 	} {
 		if !strings.Contains(sql, required) {
 			t.Fatalf("session projection is missing %q: %s", required, result.Statement.SQL.String())

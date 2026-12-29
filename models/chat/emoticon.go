@@ -47,6 +47,14 @@ func ParseEmoticonExtras(values []string) (*Emoticon, error) {
 			return nil, ErrInvalidEmoticon
 		}
 	case "gif":
+		if strings.HasPrefix(e.URL, "/") {
+			document, ok := catalogGIF(e.ID)
+			if !ok || e.URL != document.URL {
+				return nil, ErrInvalidEmoticon
+			}
+			return &document, nil
+		}
+		// Preserve older chats containing an allowlisted Tenor media URL.
 		u, err := url.Parse(e.URL)
 		if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || (u.Hostname() != "media.tenor.com" && !strings.HasSuffix(u.Hostname(), ".tenor.com")) {
 			return nil, ErrInvalidEmoticon

@@ -187,3 +187,33 @@ func TestPrivatePhotoRealtimeEncodingMatchesVersionedClientContract(t *testing.T
 		t.Fatal("encoder accepted a non-public-ID owner field")
 	}
 }
+
+func TestLogoutDisconnectsSameTokenTabsOnly(t *testing.T) {
+	t.Setenv("USER_JWT_SECRET", socketTestJWTSecret)
+	clearConnections()
+	defer clearConnections()
+	user := uuid.New()
+	token, err := helpers.GenerateUserJWT(user, 501)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := helpers.GenerateUserJWT(user, 501)
+	if err != nil || token == other {
+		t.Fatal("device tokens must be unique")
+	}
+	first, second, independent := newFakeSocketConn("first"), newFakeSocketConn("second"), newFakeSocketConn("other")
+	for conn, credential := range map[*fakeSocketConn]string{first: token, second: token, independent: other} {
+		rememberConnection(conn)
+		if !authenticateSocketConnection(conn, nil, credential).Success {
+			t.Fatal("auth failed")
+		}
+	}
+	identity, err := decodeSocketAuthorization(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	NewSocketService(nil).DisconnectSession(identity.Key)
+	if len(first.Rooms()) != 0 || len(second.Rooms()) != 0 || !independent.hasRoom("user:501") {
+		t.Fatal("logout room isolation failed")
+	}
+}

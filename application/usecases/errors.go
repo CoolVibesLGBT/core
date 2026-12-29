@@ -44,6 +44,7 @@ var (
 	ErrCannotReportSelf               = domainmoderation.ErrCannotReportSelf
 	ErrUserIDRequired           error = constants.ErrUserIDRequired
 	ErrCaptchaNotConfigured     error = constants.ErrCaptchaNotConfigured
+	ErrCaptchaUnavailable       error = constants.ErrCaptchaUnavailable
 	ErrPasswordNotConfigured    error = constants.ErrPasswordNotConfigured
 	ErrTokenIssuerNotConfigured error = constants.ErrTokenIssuerNotConfigured
 	ErrPublicIDNotConfigured    error = constants.ErrPublicIDNotConfigured

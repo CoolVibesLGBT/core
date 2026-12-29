@@ -87,8 +87,9 @@ require (
 	github.com/oschwald/maxminddb-golang v1.13.1
 	github.com/rs/cors v1.11.1
 	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
-	github.com/shopspring/decimal v1.4.0
+	github.com/shopspring/decimal v1.5.0
 	github.com/stretchr/testify v1.11.1
+	github.com/stripe/stripe-go/v87 v87.3.0
 	github.com/valyala/fasthttp v1.72.0
 	github.com/vchitai/go-socket.io/v4 v4.1.12
 	golang.org/x/crypto v0.55.0

@@ -53,7 +53,15 @@ func HandleGetUnseenUsers(s *usecases.MatchesService) fiber.Handler {
 			}
 			criteria.MaxDistanceKM = &value
 		}
-		users, err := s.GetUnseenUsers(c.Context(), user.ID, 10, criteria)
+		limit := 10
+		if raw := requestField(c, "limit"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 1 || value > constants.MAXIMUM_LIMIT {
+				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+			}
+			limit = value
+		}
+		users, err := s.GetUnseenUsers(c.Context(), user.ID, limit, criteria)
 		if err != nil {
 			if errors.Is(err, domainuser.ErrInvalidMatchCriteria) {
 				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
@@ -336,44 +344,4 @@ func encodeSocialCursorPair(prev, next *types.MatchListCursor) (*string, *string
 	}
 	following, err := encode(next)
 	return previous, following, err
-}
-
-func parseTimeCursor(raw string) (*time.Time, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	if values, ok := types.DecodePaginationCursor(raw); ok {
-		if createdAt, ok := types.CursorCreatedAt(values); ok {
-			return &createdAt, nil
-		}
-		return nil, errors.New("invalid cursor")
-	}
-	parsedTime, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		parsedTime, err = time.Parse(time.RFC3339Nano, raw)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &parsedTime, nil
-}
-
-func encodeTimeCursorPair(prev *time.Time, next *time.Time) (*string, *string, error) {
-	var prevCursor *string
-	var nextCursor *string
-	var err error
-
-	if prev != nil {
-		prevCursor, err = types.NewTimeCursor(*prev)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	if next != nil {
-		nextCursor, err = types.NewTimeCursor(*next)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	return prevCursor, nextCursor, nil
 }

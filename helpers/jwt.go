@@ -66,6 +66,7 @@ func GenerateUserJWT(userID uuid.UUID, publicID int64) (string, error) {
 		UserID:   userID,
 		PublicID: publicID,
 		StandardClaims: jwt.StandardClaims{
+			Id:        uuid.NewString(),
 			ExpiresAt: now.AddDate(1, 0, 30).Unix(),
 			IssuedAt:  now.Unix(),
 			NotBefore: now.Add(-userJWTClockSkew).Unix(),

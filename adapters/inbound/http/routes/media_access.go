@@ -77,7 +77,7 @@ func mediaViewerPublicID(c fiber.Ctx, decoder ports.UserTokenDecoder) *int64 {
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") || strings.TrimSpace(parts[1]) == "" {
 		return nil
 	}
-	publicID, err := decoder.DecodeUserPublicID(strings.TrimSpace(parts[1]))
+	publicID, err := decoder.DecodeUserPublicID(c.Context(), strings.TrimSpace(parts[1]))
 	if err != nil {
 		return nil
 	}

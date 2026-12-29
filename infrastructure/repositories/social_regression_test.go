@@ -117,16 +117,15 @@ func TestPostNotificationFailureRollsBackReactionIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
 	author, viewer := privatePhotoTestUsers(t, db)
 	repo, id := socialRegressionPost(t, db, author.ID)
-	if err := db.Exec("DROP TABLE notification_deliveries").Error; err != nil {
-		t.Fatal(err)
-	}
+	rejectNotificationDeliveries(t, db)
 	err := repo.Like(types.Filter{Context: context.Background(), AuthUser: &types.Actor{ID: viewer.ID, PublicID: viewer.PublicID}, PostID: id})
+	requireDeliveryRejection(t, err)
 	var count int64
 	if e := db.Model(&models.EngagementDetail{}).Where("kind = ?", models.EngagementKindLikeReceived).Count(&count).Error; e != nil {
 		t.Fatal(e)
 	}
-	if err == nil || count != 0 {
-		t.Fatalf("notification failure left committed reaction: error=%v rows=%d", err, count)
+	if count != 0 {
+		t.Fatalf("notification failure left %d committed reactions", count)
 	}
 }
 

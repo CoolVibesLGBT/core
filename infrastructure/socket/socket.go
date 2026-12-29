@@ -4,7 +4,8 @@ import (
 	"context"
 	"core/application/ports"
 	"core/constants"
-	"core/helpers"
+	domainuser "core/domain/user"
+	"core/infrastructure/auth"
 	"core/infrastructure/socket/managers"
 	userModel "core/models"
 	"encoding/json"
@@ -36,6 +37,7 @@ import (
 var Server *socketio.Server
 var userConnections = make(map[string]socketio.Conn)
 var userPublicIDs = make(map[string]int64) // map[socketID]publicID
+var socketSessions = make(map[string]string)
 var serverMu sync.RWMutex
 var connectionsMu sync.RWMutex
 var allowOriginFunc = func(r *http.Request) bool {
@@ -160,6 +162,7 @@ func forgetPublicID(socketID string) (int64, bool) {
 
 	publicID, ok := userPublicIDs[socketID]
 	delete(userPublicIDs, socketID)
+	delete(socketSessions, socketID)
 	return publicID, ok
 }
 
@@ -170,6 +173,7 @@ func forgetConnection(socketID string) (int64, bool) {
 	delete(userConnections, socketID)
 	publicID, ok := userPublicIDs[socketID]
 	delete(userPublicIDs, socketID)
+	delete(socketSessions, socketID)
 	return publicID, ok
 }
 
@@ -188,6 +192,7 @@ func clearConnections() {
 	connectionsMu.Lock()
 	userConnections = make(map[string]socketio.Conn)
 	userPublicIDs = make(map[string]int64)
+	socketSessions = make(map[string]string)
 	connectionsMu.Unlock()
 }
 
@@ -197,8 +202,8 @@ func updateUserPresence(db *gorm.DB, socketID string, publicID int64, online boo
 	}
 	now := time.Now()
 	updateData := map[string]any{
-		"last_online": now,
-		"is_online":   online,
+		"last_online": gorm.Expr("CASE WHEN hide_online_status THEN NULL ELSE ?::timestamptz END", now),
+		"is_online":   gorm.Expr("? AND NOT hide_online_status", online),
 	}
 	query := db.Model(&userModel.User{}).Where("public_id = ?", publicID)
 
@@ -238,14 +243,14 @@ func joinAuthenticatedRooms(s socketio.Conn, publicID int64, chatIDs []uuid.UUID
 		s.Join(chatID.String())
 	}
 
-	s.Join(privatePhotoUserRoom(publicID))
+	s.Join(authenticatedUserRoom(publicID))
 	s.Join("news")
 	s.Join("notice")
 	s.Join("broadcast")
 	s.Join("system")
 }
 
-func privatePhotoUserRoom(publicID int64) string {
+func authenticatedUserRoom(publicID int64) string {
 	return "user:" + strconv.FormatInt(publicID, 10)
 }
 
@@ -283,35 +288,94 @@ func resetSocketAuthentication(s socketio.Conn, db *gorm.DB) {
 	}
 }
 
-func decodeSocketAuthorization(value string) (int64, error) {
+func decodeSocketAuthorization(value string) (ports.SessionIdentity, error) {
 	parts := strings.SplitN(strings.TrimSpace(value), " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") || strings.TrimSpace(parts[1]) == "" {
-		return 0, errors.New("invalid authorization header")
+		return ports.SessionIdentity{}, errors.New("invalid authorization header")
 	}
-	claims, err := helpers.DecodeUserJWT(strings.TrimSpace(parts[1]))
-	if err != nil {
-		return 0, err
+	return (auth.TokenDecoder{}).DecodeSession(strings.TrimSpace(parts[1]))
+}
+
+func socketSessionAllowed(ctx context.Context, db *gorm.DB, identity ports.SessionIdentity) bool {
+	if db == nil {
+		return true
+	} // In-memory socket tests have no persistence.
+	var account struct {
+		UserRole domainuser.AccountRole
+		IsBot    bool
 	}
-	return claims.PublicID, nil
+	err := db.WithContext(ctx).Model(&userModel.User{}).Select("user_role", "is_bot").
+		Where("id = ? AND public_id = ?", identity.UserID, identity.PublicID).
+		Where("(date_of_birth IS NULL OR date_of_birth <= ?)", domainuser.LatestAdultBirthDate(time.Now())).
+		Where("NOT EXISTS (?)", db.Model(&userModel.RevokedSession{}).Select("1").Where("session_key = ?", identity.Key)).
+		Take(&account).Error
+	return err == nil && domainuser.CanAuthenticate(account.UserRole, account.IsBot)
 }
 
 func authenticateSocketConnection(s socketio.Conn, db *gorm.DB, authorization string) socketAuthAcknowledgement {
-	// Every authentication attempt starts from an empty room set. A socket
-	// reauthenticated as another account must never retain the old account's
-	// chat or user-targeted rooms.
 	resetSocketAuthentication(s, db)
+	invalid := socketAuthAcknowledgement{Success: false, Error: "invalid_session"}
+	identity, err := decodeSocketAuthorization(authorization)
+	if err != nil {
+		return invalid
+	}
 
-	publicID, err := decodeSocketAuthorization(authorization)
-	if err != nil || publicID <= 0 {
-		return socketAuthAcknowledgement{Success: false, Error: "invalid_session"}
+	// Register the pending identity before the DB check. A concurrent logout
+	// can then invalidate an in-flight handshake before it claims any rooms.
+	connectionsMu.Lock()
+	socketSessions[s.ID()] = identity.Key
+	connectionsMu.Unlock()
+	if !socketSessionAllowed(s.Context(), db, identity) {
+		forgetPublicID(s.ID())
+		return invalid
 	}
-	if err := updateUserRooms(s, db, publicID, true); err != nil {
+	err = updateUserRooms(s, db, identity.PublicID, true)
+	connectionsMu.Lock()
+	accepted := err == nil && socketSessions[s.ID()] == identity.Key
+	if accepted {
+		userPublicIDs[s.ID()] = identity.PublicID
+	} else if socketSessions[s.ID()] == identity.Key {
+		delete(socketSessions, s.ID())
+	}
+	connectionsMu.Unlock()
+	if !accepted {
 		s.LeaveAll()
-		_ = updateUserPresence(db, s.ID(), publicID, false)
-		return socketAuthAcknowledgement{Success: false, Error: "invalid_session"}
+		_ = updateUserPresence(db, s.ID(), identity.PublicID, false)
+		return invalid
 	}
-	rememberPublicID(s.ID(), publicID)
 	return socketAuthAcknowledgement{Success: true}
+}
+
+// DisconnectSession drops all tabs using this credential, while preserving
+// independently authenticated devices belonging to the same account.
+func (service *SocketService) DisconnectSession(key string) {
+	if key == "" {
+		return
+	}
+	type target struct {
+		conn     socketio.Conn
+		publicID int64
+	}
+	var targets []target
+	connectionsMu.Lock()
+	for id, session := range socketSessions {
+		if session != key {
+			continue
+		}
+		if conn := userConnections[id]; conn != nil {
+			targets = append(targets, target{conn, userPublicIDs[id]})
+		}
+		delete(userPublicIDs, id)
+		delete(socketSessions, id)
+	}
+	connectionsMu.Unlock()
+	for _, target := range targets {
+		target.conn.LeaveAll()
+		_ = target.conn.Close()
+		if target.publicID > 0 {
+			_ = updateUserPresence(service.db, target.conn.ID(), target.publicID, false)
+		}
+	}
 }
 
 func socketHandshakeAuthorization(auth map[string]interface{}) string {
@@ -715,9 +779,16 @@ func (socketService *SocketService) PublishPrivatePhotoEvent(
 			continue
 		}
 		seen[publicID] = struct{}{}
-		server.BroadcastToRoom("/", privatePhotoUserRoom(publicID), ports.PrivatePhotoRealtimeSocketEvent, payload)
+		server.BroadcastToRoom("/", authenticatedUserRoom(publicID), ports.PrivatePhotoRealtimeSocketEvent, payload)
 	}
 	return nil
+}
+
+// PublishInboxChange only signals a refresh. The authenticated inbox API supplies the content.
+func (socketService *SocketService) PublishInboxChange(recipient int64, kind string) {
+	if server := currentSocketServer(); server != nil && recipient > 0 {
+		server.BroadcastToRoom("/", authenticatedUserRoom(recipient), "notification", map[string]string{"type": kind})
+	}
 }
 
 func (socketService *SocketService) BroadcastToNamespace(namespace string, event string, msg string) bool {

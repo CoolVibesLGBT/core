@@ -162,7 +162,7 @@ func (r *NotificationRepository) deliverQueuedNotification(ctx context.Context, 
 		}
 		return nil, err
 	}
-	if item.DeletedAt != nil {
+	if item.DeletedAt != nil || item.IsRead || receiver.MutePushNotifications || (receiver.MuteChatNotifications && isChatAlert(item.Type)) {
 		return nil, nil
 	}
 	current, err := r.notificationStillCurrent(ctx, item)
@@ -180,6 +180,11 @@ func (r *NotificationRepository) deliverQueuedNotification(ctx context.Context, 
 		if blocked {
 			return nil, nil
 		}
+	}
+	// A connected client refreshes its inbox even without a Web Push subscription.
+	// Retrying a failed push endpoint must not trigger another refresh.
+	if job.Attempts == 1 && r.publishInbox != nil {
+		r.publishInbox(receiver.PublicID, item.Type)
 	}
 	subscriptions, err := decodePushSubscriptions(receiver.Subscriptions)
 	if err != nil {

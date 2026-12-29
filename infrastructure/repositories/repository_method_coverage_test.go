@@ -66,10 +66,10 @@ var repositoryMethodCoverage = map[string]string{
 	}, " "),
 	"NotificationRepository": strings.Join([]string{
 		"CreateNotification", "DB", "FetchAndMarkShownNotifications", "GetAllSubscriptions", "MarkNotificationAsRead",
-		"Node", "NotifyPrivatePhotoAccessRequested", "NotifyPrivatePhotoAccessResponded", "SendNotificationToUser", "ProcessNextNotification",
+		"Node", "NotifyPrivatePhotoAccessRequested", "NotifyPrivatePhotoAccessResponded", "SendNotificationToUser", "ProcessNextNotification", "SetInboxPublisher",
 	}, " "),
 	"PaymentRepository": strings.Join([]string{
-		"Crypto", "DB", "Deposit", "GooglePay", "IBAN", "Node", "ProcessPayment", "Transactions", "Withdraw",
+		"PremiumAccount", "PremiumOwner", "SavePremium", "Crypto", "DB", "Deposit", "GooglePay", "IBAN", "Node", "ProcessPayment", "Transactions", "Withdraw",
 	}, " "),
 	"PlaceRepository": strings.Join([]string{
 		"Create", "DB", "ExistsBySourceAndPlaceSourceID", "GetNearByPlaces", "GetPlaceByID", "GetPlacesCategories",
@@ -110,7 +110,7 @@ var repositoryMethodCoverage = map[string]string{
 		"AddBalance", "AddReferral", "CheckIn", "Create", "CreateRegisteredUser", "DB", "DeleteUser", "ExistsByEmail", "ExistsByNameOrMail", "ExistsByUsername", "FetchLiveUsers",
 		"FetchNearbyUsers", "FetchPublicUserProfile", "FetchUserNotifications", "FindBroadcastUser", "GEOIPDB", "GetByID", "GetByNameOrMailWithoutRelations", "CanViewUserProfile", "FetchUserProfileForViewer",
 		"GetBySubscriptionSourceID", "GetByUserNameOrEmailOrUsername", "GetEngagementRepository", "GetLocationFromIP",
-		"GetPreferences", "GetSessionUserByPublicID", "GetUserByNameOrEmailOrNickname",
+		"GetPreferences", "GetSessionUserByPublicID", "RevokeSession", "GetUserByNameOrEmailOrNickname",
 		"GetUserByPublicIdWithoutRelations", "GetUserByUUIDdWithoutRelations", "GetUserUUIDByPublicID",
 		"GetUsersStartingWith", "Login", "LoginViaToken", "Node", "ResetBotBroadcastPresence", "SearchPublicUsers", "SearchUsers", "TestUser", "UpdateBroadcastState",
 		"UpdateLocation", "UpdateUser", "UpdateUserProfile", "Report", "UpdateUserSocket", "UpsertLocation", "UpsertUserPreference",

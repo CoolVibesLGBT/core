@@ -4,12 +4,9 @@ import (
 	"context"
 	"core/application/ports"
 	"core/application/usecases"
-	"core/helpers"
-	"core/models"
 	"core/models/chat"
 	"core/models/media"
 	"core/models/post"
-	"core/models/post/payloads"
 	modelutils "core/models/utils"
 	"errors"
 	"testing"
@@ -21,32 +18,12 @@ import (
 )
 
 func TestChatForwardIntegration(t *testing.T) {
-	t.Chdir(t.TempDir())
-	db := privatePhotoIntegrationDB(t)
-	if err := db.AutoMigrate(&post.Post{}, &chat.Chat{}, &chat.ChatParticipant{}, &payloads.Event{}, &payloads.Poll{}, &models.Hashtag{}); err != nil {
-		t.Fatal(err)
-	}
-	for _, sql := range []string{"CREATE TABLE locations (id uuid, contentable_id uuid, contentable_type text, deleted_at timestamptz)", "CREATE TABLE post_hashtags (post_id uuid, hashtag_id uuid)"} {
-		if err := db.Exec(sql).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	author, recipient := privatePhotoTestUsers(t, db)
-	author.DefaultLanguage = "en"
-	node, err := helpers.NewDefaultNode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	mediaRepo := NewMediaRepository(db, node)
-	repo := NewChatRepository(db, node, NewPostRepository(db, node, mediaRepo, nil, nil), nil, nil)
+	f := newPrivateMessageFixture(t)
+	repo, source, author, recipient := f.repo, f.room, f.author, f.outsider
+	db, node := repo.DB(), repo.Node()
 	ctx := context.Background()
-	source := chat.Chat{ID: uuid.New(), Type: chat.ChatTypePrivate, CreatorID: author.ID}
-	target := chat.Chat{ID: uuid.New(), Type: chat.ChatTypeGroup, CreatorID: author.ID}
-	if err := db.Omit(clause.Associations).Create(&[]chat.Chat{source, target}).Error; err != nil {
-		t.Fatal(err)
-	}
-	members := []chat.ChatParticipant{{ID: uuid.New(), ChatID: source.ID, UserID: author.ID}, {ID: uuid.New(), ChatID: target.ID, UserID: author.ID}, {ID: uuid.New(), ChatID: target.ID, UserID: recipient.ID}}
-	if err := db.Create(&members).Error; err != nil {
+	target, err := repo.CreateGroupChat(ctx, author.ID, []uuid.UUID{recipient.ID}, nil, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
 	contentType := string(post.PostKindChat)
@@ -84,7 +61,7 @@ func TestChatForwardIntegration(t *testing.T) {
 	}
 	// The recipient has no membership in the original chat. The visible forwarded
 	// attachment grants access independently and stops doing so when hidden.
-	access := usecases.NewMediaAccessService(mediaRepo)
+	access := usecases.NewMediaAccessService(f.mediaRepo)
 	decision, err := access.Authorize(ctx, file.StoragePath, &recipient.PublicID)
 	if err != nil || !decision.Allowed || decision.Public {
 		t.Fatalf("forwarded recipient file access: %+v %v", decision, err)
@@ -166,8 +143,11 @@ func TestChatForwardIntegration(t *testing.T) {
 	}
 	// A normal send cannot forge the server-owned forwarded attribution.
 	forged, err := repo.AddMessageToChat(ctx, map[string][]string{"chat_id": {source.ID.String()}, "content": {"ordinary"}, "extras": {`{"forwarded_from":{"name":"forged","date":"2020-01-01T00:00:00Z"}}`}}, nil, &author)
-	if err != nil || chat.ForwardOriginFromExtras(forged.Extras) != nil {
-		t.Fatalf("forged origin accepted: %v", err)
+	if err != nil {
+		t.Fatalf("send ordinary message with forged extras: %v", err)
+	}
+	if chat.ForwardOriginFromExtras(forged.Extras) != nil {
+		t.Fatal("ordinary message retained a forged forward origin")
 	}
 	// Removing the original attachment changes which association is returned by
 	// the file lookup; access must still follow visibility in the target chat.

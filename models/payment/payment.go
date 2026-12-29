@@ -34,7 +34,7 @@ type PaymentMethod struct {
 	GooglePayDetails   datatypes.JSON `gorm:"type:jsonb" json:"google_pay_details"`
 	IsGooglePayEnabled bool           `gorm:"default:false" json:"is_google_pay_enabled"`
 	Packages           datatypes.JSON `gorm:"type:jsonb" json:"packages"`
-	SecretKeys         datatypes.JSON `gorm:"type:jsonb" json:"secrets"`
+	SecretKeys         datatypes.JSON `gorm:"type:jsonb" json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

@@ -677,7 +677,7 @@ func TestProfileMediaUpdatesReloadPersistedUserBeforeSave(t *testing.T) {
 func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 	authUser := models.User{ID: uuid.New(), PublicID: 10}
 	nextCursor := int64(100)
-	notificationCursor := time.Now().UTC()
+	notificationCursor := types.MatchListCursor{OccurredAt: time.Now().UTC(), DetailID: uuid.New()}
 	distance := 20.5
 	userRepo := &fakeUserRepository{
 		usersStartingWith:   []models.User{{ID: uuid.New(), UserName: "ali"}},
@@ -715,7 +715,7 @@ func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 	}
 
 	notifications, next, err := service.FetchUserNotifications(context.Background(), &authUser, nil, 3)
-	if err != nil || len(notifications) != 1 || next == nil || !next.Equal(notificationCursor) {
+	if err != nil || len(notifications) != 1 || next == nil || *next != notificationCursor {
 		t.Fatalf("FetchUserNotifications() = %#v, %v, %v", notifications, next, err)
 	}
 
@@ -724,7 +724,7 @@ func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 		t.Fatalf("FetchUserEngagements() = %#v, %v", engagements, err)
 	}
 
-	checkin, err := service.CheckIn(context.Background(), nil, nil, &authUser, post.PostKindCheckIn)
+	checkin, err := service.CheckIn(context.Background(), map[string][]string{"lat": {"0"}, "lng": {"0"}}, nil, &authUser, post.PostKindCheckIn)
 	if err != nil || checkin.PostKind != string(post.PostKindCheckIn) {
 		t.Fatalf("CheckIn() = %#v, %v", checkin, err)
 	}

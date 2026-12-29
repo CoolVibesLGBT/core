@@ -3,7 +3,6 @@ package types
 import (
 	"encoding/json"
 	"strconv"
-	"time"
 )
 
 // SnowflakeID keeps 64-bit public identifiers lossless for JavaScript clients.
@@ -37,7 +36,7 @@ type NearbyUser struct {
 	PublicID    SnowflakeID      `json:"public_id"`
 	UserName    string           `json:"username"`
 	DisplayName string           `json:"displayname"`
-	DateOfBirth *time.Time       `json:"date_of_birth,omitempty"`
+	Age         int              `json:"age,omitempty"`
 	IsOnline    bool             `json:"is_online"`
 	IsPremium   bool             `json:"is_premium"`
 	Location    *NearbyLocation  `json:"location,omitempty"`

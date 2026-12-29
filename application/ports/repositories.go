@@ -41,7 +41,7 @@ type UserRepository interface {
 	UpsertUserPreference(ctx context.Context, userID uuid.UUID, preferenceItemID string, enabled bool) error
 	FetchNearbyUsers(filters types.Filter) ([]types.NearbyUser, *float64, error)
 	FetchLiveUsers(filters types.Filter) ([]*models.User, error)
-	FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *time.Time, limit int) ([]*notifications.Notification, *time.Time, error)
+	FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *types.MatchListCursor, limit int) ([]*notifications.Notification, *types.MatchListCursor, error)
 	GetPreferences() (*models.PreferencesData, error)
 	AddReferral(ctx context.Context, referrerID uuid.UUID, referredUserID uuid.UUID, rewardAmount decimal.Decimal) (*decimal.Decimal, error)
 	Report(ctx context.Context, userPublicID int64, kind string, description string, authUser *models.User) error
@@ -114,12 +114,13 @@ type EngagementRepository interface {
 }
 
 type NotificationRepository interface {
+	NotificationReadMarker
 	SendNotificationToUser(ctx context.Context, sender models.User, receiver models.User, notificationType string, notificationTitle string, notificationMessage string, payload notifications.NotificationPayload) error
 	FetchAndMarkShownNotifications(ctx context.Context, userID uuid.UUID, limit int) ([]notifications.Notification, error)
 }
 
 type NotificationReadMarker interface {
-	MarkNotificationAsRead(notificationID string) error
+	MarkNotificationAsRead(ctx context.Context, userID, notificationID uuid.UUID, all bool) (int64, error)
 }
 
 type NewsRepository interface {
@@ -185,9 +186,10 @@ type ChatRepository interface {
 }
 
 type PaymentRepository interface {
+	PremiumStore
 	Deposit(authUser models.User) error
 	Withdraw(authUser models.User) error
-	Transactions(authUser models.User) error
+	Transactions(ctx context.Context, userID uuid.UUID, cursor *types.MatchListCursor, limit int) (types.WalletPage, error)
 }
 
 type RealtimeNotifier interface {

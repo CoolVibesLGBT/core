@@ -39,7 +39,7 @@ func TestNearbyUsersLocationQueryIsNarrowIndexableAndStable(t *testing.T) {
 		"join locations as nearby_locations",
 		"nearby_locations.deleted_at is null",
 		"nearby_locations.location_point is not null",
-		"nearby_locations.location_point <->",
+		"st_snaptogrid(nearby_locations.location_point::geometry, 0.01)::geography) <->",
 		"st_setsrid(st_makepoint(",
 		"users.id <>",
 		"users.id not in",
@@ -47,7 +47,12 @@ func TestNearbyUsersLocationQueryIsNarrowIndexableAndStable(t *testing.T) {
 		"users.privacy_level",
 		"users.user_role not in",
 		"users.domain",
-		"order by nearby_locations.location_point <->",
+		"order by (st_snaptogrid(nearby_locations.location_point::geometry, 0.01)::geography) <->",
+		"users.hide_nearby = false",
+		"not users.hide_online_status",
+		"st_y((st_snaptogrid(",
+		"st_x((st_snaptogrid(",
+
 		"users.public_id asc",
 		"limit",
 	} {
@@ -58,6 +63,9 @@ func TestNearbyUsersLocationQueryIsNarrowIndexableAndStable(t *testing.T) {
 	for _, forbidden := range []string{
 		"left join locations as nearby_locations",
 		"st_distance",
+		"nearby_locations.location_point <->",
+		"st_x(nearby_locations.location_point",
+		"st_y(nearby_locations.location_point",
 		"coalesce",
 		"select *",
 		"users.balance",
@@ -115,5 +123,35 @@ func TestNearbyUserJSONIsLosslessAndDoesNotExposePersistenceFields(t *testing.T)
 		if strings.Contains(text, field) {
 			t.Fatalf("nearby response leaked %q: %s", field, text)
 		}
+	}
+}
+
+func TestGuestDiscoveryNeverUsesOrReturnsCoordinates(t *testing.T) {
+	repo := &UserRepository{db: newDryRunTaxonomyDB(t)}
+	lat, lng := 41.01, 28.98
+	filters := types.Filter{Latitude: &lat, Longitude: &lng, Limit: 10}
+	if _, _, ok, err := repo.authenticatedCoordinates(filters); ok || err != nil {
+		t.Fatalf("anonymous map center accepted: %v %v", ok, err)
+	}
+	var rows []nearbyUserRow
+	query := repo.nearbyUsersWithoutLocationQuery(filters).Find(&rows)
+	sql := strings.ToLower(query.Statement.SQL.String())
+	if query.Error != nil || !strings.Contains(sql, "users.public_id asc") {
+		t.Fatalf("guest query: %v %s", query.Error, sql)
+	}
+	for _, forbidden := range []string{"join locations", "location_point", "latitude", "longitude", "is_online", "distance", "<->"} {
+		if strings.Contains(sql, forbidden) {
+			t.Fatalf("guest response includes %q: %s", forbidden, sql)
+		}
+	}
+}
+
+func TestAuthenticatedPeopleSearchExcludesBlocksInBothDirections(t *testing.T) {
+	repo := &UserRepository{db: newDryRunTaxonomyDB(t)}
+	term := "friend"
+	query := repo.publicUserSearchProjectionQuery(types.Filter{Search: &term, AuthUser: &types.Actor{ID: uuid.New(), PublicID: 123}}).Find(&[]publicUserProjectionRow{})
+	sql := strings.ToLower(query.Statement.SQL.String())
+	if query.Error != nil || strings.Count(sql, "users.id not in") != 2 || !strings.Contains(sql, "nearby_blocks.kind") {
+		t.Fatalf("search block filters missing: %v %s", query.Error, sql)
 	}
 }

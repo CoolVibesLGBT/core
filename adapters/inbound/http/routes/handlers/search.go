@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"core/adapters/inbound/http/middleware"
 	"core/application/ports"
 	"core/application/types"
 	"core/application/usecases"
@@ -33,16 +34,17 @@ func HandleGlobalSearch(userService *usecases.UserService, postService *usecases
 		if query == "" {
 			query = strings.TrimSpace(getParam(c, "q"))
 		}
-		if len([]rune(query)) < 2 {
+		if n := len([]rune(query)); n < 2 || n > 120 {
 			return utils.SendErrorWithMessage(
 				c,
 				fiber.StatusBadRequest,
 				constants.ErrInvalidInput,
-				"query must contain at least 2 characters",
+				"query must contain between 2 and 120 characters",
 			)
 		}
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}

@@ -30,6 +30,10 @@ func InitializeApp() (*App, error) {
 	if err := helpers.ValidateUserJWTConfiguration(); err != nil {
 		return nil, err
 	}
+	captcha, err := registrationCaptchaFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
 	gormDB, err := db.NewDatabase()
 	if err != nil {
 		return nil, err
@@ -64,7 +68,11 @@ func InitializeApp() (*App, error) {
 
 	engagementRepository := repositories.NewEngagementRepository(gormDB)
 	notificationRepository := repositories.NewNotificationRepository(gormDB, node)
-	userRepository := repositories.NewUserRepository(gormDB, reader, node, engagementRepository, notificationRepository)
+	gateway, err := premiumGatewayFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	userRepository := repositories.NewUserRepository(gormDB, reader, node, engagementRepository, notificationRepository, repositories.WithPremiumGateway(gateway))
 	mediaRepository := repositories.NewMediaRepository(gormDB, node)
 	privatePhotoRepository := repositories.NewPrivatePhotoRepository(gormDB, node, mediaRepository)
 	postRepository := repositories.NewPostRepository(gormDB, node, mediaRepository, userRepository, notificationRepository)
@@ -80,13 +88,14 @@ func InitializeApp() (*App, error) {
 	publicIDGenerator := identity.NewSnowflakePublicIDGenerator(node)
 	tokenDecoder := auth.TokenDecoder{}
 	socketService := socket.NewSocketService(gormDB)
+	notificationRepository.SetInboxPublisher(socketService.PublishInboxChange)
 	userService := usecases.NewUserService(
 		userRepository,
 		postRepository,
 		mediaRepository,
 		engagementRepository,
 		notificationRepository,
-		usecases.WithCaptchaVerifier(auth.NewGoogleCaptchaVerifier(os.Getenv("CAPTCHA_SECRET_KEY"), nil)),
+		usecases.WithRegistrationCaptcha(captcha.Enabled, auth.NewGoogleCaptchaVerifier(os.Getenv("CAPTCHA_SECRET_KEY"), nil)),
 		usecases.WithPasswordHasher(auth.PasswordHasher{}),
 		usecases.WithTokenIssuer(auth.TokenIssuer{}),
 		usecases.WithPublicIDGenerator(publicIDGenerator),
@@ -110,13 +119,13 @@ func InitializeApp() (*App, error) {
 		usecases.WithPremiumUnlimitedPrivatePhotos(featureFlagEnabled("FF_PREMIUM_UNLIMITED_PRIVATE_PHOTOS", true)),
 	)
 	paymentRepository := repositories.NewPaymentRepository(gormDB, node, mediaRepository, userRepository, notificationRepository)
-	paymentService := usecases.NewPaymentService(paymentRepository, userRepository, postRepository, mediaRepository)
+	paymentService := usecases.NewPaymentService(paymentRepository, userRepository, postRepository, mediaRepository).WithPremiumGateway(gateway)
 	sitemapRepository := repositories.NewSitemapRepository(gormDB)
 	sitemapService := usecases.NewSitemapService(sitemapRepository)
-	sessionService := usecases.NewSessionService(userRepository, tokenDecoder)
+	sessionService := usecases.NewSessionService(userRepository, tokenDecoder, socketService)
 	mediaAccessService := usecases.NewMediaAccessService(mediaRepository, privatePhotoRepository)
 	systemRepository := repositories.NewSystemRepository(gormDB)
-	systemService := usecases.NewSystemService(systemRepository)
+	systemService := usecases.NewSystemServiceWithCaptcha(systemRepository, captcha)
 	moderationRepository := repositories.NewModerationRepository(gormDB)
 	moderationService := usecases.NewModerationService(moderationRepository)
 	broadcastGateway := infraBroadcast.NewGateway(broadcastGatewayConfigFromEnvironment(), nil)
@@ -155,7 +164,7 @@ func InitializeApp() (*App, error) {
 		SitemapService:        sitemapService,
 		MediaAccessService:    mediaAccessService,
 		RemoteMediaReader:     storage.Reader{},
-		TokenDecoder:          tokenDecoder,
+		TokenDecoder:          sessionService,
 		TelegramProcessor:     telegramRuntime,
 	})
 

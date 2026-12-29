@@ -18,16 +18,6 @@ func SeedPackagesAndPaymentMethods(db *gorm.DB) error {
 	GOOGLE_PAY_PROD_MERCHANT_ID := "BCR2DN5T5DXM7QZ7"
 	GOOGLE_PAY_PROD_API_KEY := "AIzaSyD-ExampleAPIKey"
 
-	STRIPE_TEST_SECRET_KEY := "sk_test_51SWgHnK3hyIJvOd1Ftps5qgeqcmeD7CEeTAQ1EPBTMcTwP1D2DJRcnSUyQ6jgLWewdfhYZd61k3vx1J8uqoqi4R000BaYuGChN"
-	STRIPE_TEST_PUBLIC_KEY := "pk_test_51SWgHnK3hyIJvOd1eWTHRXuYEOrhXcfiy7ISj2sP4p5EzlU62kvrTnRl4jQDcpuPmIdImF6UeCK0p5IYI7rWIogv00wmH0pdcw"
-
-	secrets := []map[string]string{
-		{
-			"stripe_test_secret_key": STRIPE_TEST_SECRET_KEY,
-			"stripe_test_public_key": STRIPE_TEST_PUBLIC_KEY,
-		},
-	}
-
 	ibans := []map[string]string{
 		{
 			"kind":            string(payment.PaymentKind_IBAN),
@@ -81,11 +71,10 @@ func SeedPackagesAndPaymentMethods(db *gorm.DB) error {
 			"environment": "TEST", // veya PRODUCTION
 			"logo":        "/images/payments/google_pay.svg",
 			"provider": map[string]string{
-				"gateway":    "stripe",
-				"name":       "Stripe",
-				"logo":       "/images/payments/stripe.svg",
-				"version":    "2025-11-17.clover",
-				"public_key": STRIPE_TEST_PUBLIC_KEY,
+				"gateway": "stripe",
+				"name":    "Stripe",
+				"logo":    "/images/payments/stripe.svg",
+				"version": "2025-11-17.clover",
 			},
 		},
 		{
@@ -97,11 +86,10 @@ func SeedPackagesAndPaymentMethods(db *gorm.DB) error {
 			"environment": "PRODUCTION", // veya PRODUCTION
 			"logo":        "/images/payments/google_pay.svg",
 			"provider": map[string]string{
-				"gateway":    "stripe",
-				"name":       "Stripe",
-				"logo":       "/images/payments/stripe.svg",
-				"version":    "2025-11-17.clover",
-				"public_key": STRIPE_TEST_PUBLIC_KEY,
+				"gateway": "stripe",
+				"name":    "Stripe",
+				"logo":    "/images/payments/stripe.svg",
+				"version": "2025-11-17.clover",
 			},
 		},
 	}
@@ -289,11 +277,6 @@ func SeedPackagesAndPaymentMethods(db *gorm.DB) error {
 		return fmt.Errorf("failed to marshal packages: %w", err)
 	}
 
-	secretsJSON, err := json.Marshal(secrets)
-	if err != nil {
-		return fmt.Errorf("failed to marshal secrets: %w", err)
-	}
-
 	// Tek kayıt oluşturuluyor:
 	paymentMethod := payment.PaymentMethod{
 		ID:                 uuid.New(),
@@ -301,11 +284,10 @@ func SeedPackagesAndPaymentMethods(db *gorm.DB) error {
 		IBANDetails:        ibanJSON,
 		IsIBANEnabled:      false,
 		CryptoDetails:      cryptoJSON,
-		IsCryptoEnabled:    true,
+		IsCryptoEnabled:    false,
 		GooglePayDetails:   googlePayJSON, // Google Pay token yoksa nil bırak
 		IsGooglePayEnabled: false,
 		Packages:           packagesJSON,
-		SecretKeys:         secretsJSON,
 		CreatedAt:          time.Now(),
 		UpdatedAt:          time.Now(),
 	}

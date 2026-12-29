@@ -52,9 +52,14 @@ func (r *ChatRepository) ForwardMessages(ctx context.Context, actor *models.User
 		sort.Slice(rooms, func(i, j int) bool { return rooms[i].String() < rooms[j].String() })
 		var sourceMember *chat.ChatParticipant
 		for _, roomID := range rooms {
-			_, member, err := loadChatMutationScope(tx, actor, roomID)
+			room, member, err := loadChatMutationScope(tx, actor, roomID)
 			if err != nil {
 				return err
+			}
+			if roomID == targetID {
+				if err := authorizeRoomDelivery(tx, room, actor.ID); err != nil {
+					return err
+				}
 			}
 			var deleted int64
 			if err := tx.Model(&chat.Chat{}).Where("id = ? AND id IN (?)", roomID, deletedChatContentIDs(tx, models.EngagementContentableTypeChat, actor.ID, models.EngagementKindChatDeletedForMe, models.EngagementKindChatDeletedForAll)).Count(&deleted).Error; err != nil {

@@ -127,7 +127,7 @@ type fakeUserRepository struct {
 	fetchLiveFilter     types.Filter
 	fetchLiveUsers      []*models.User
 	notifications       []*notifications.Notification
-	nextNotification    *time.Time
+	nextNotification    *types.MatchListCursor
 	referralReferrerID  uuid.UUID
 	referralReferredID  uuid.UUID
 	referralReward      decimal.Decimal
@@ -346,7 +346,7 @@ func (r *fakeUserRepository) GetUsersStartingWith(letter string, limit int) ([]m
 	return r.usersStartingWith, nil
 }
 
-func (r *fakeUserRepository) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *time.Time, limit int) ([]*notifications.Notification, *time.Time, error) {
+func (r *fakeUserRepository) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *types.MatchListCursor, limit int) ([]*notifications.Notification, *types.MatchListCursor, error) {
 	return r.notifications, r.nextNotification, nil
 }
 

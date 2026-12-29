@@ -48,7 +48,7 @@ func (r *mediaFileAccessFake) HasApprovedPrivatePhotoAccess(context.Context, uui
 
 type mediaTokenDecoderFake struct{}
 
-func (mediaTokenDecoderFake) DecodeUserPublicID(token string) (int64, error) {
+func (mediaTokenDecoderFake) DecodeUserPublicID(_ context.Context, token string) (int64, error) {
 	switch token {
 	case "owner":
 		return 10, nil

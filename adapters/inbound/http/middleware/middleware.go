@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,12 @@ import (
 )
 
 const userContextKey = "authenticatedUser"
+const sessionContextKey = "authenticatedSession"
+
+func GetSession(c fiber.Ctx) *usecases.ResolvedSession {
+	session, _ := c.Locals(sessionContextKey).(*usecases.ResolvedSession)
+	return session
+}
 
 type Middleware func(fiber.Handler) fiber.Handler
 
@@ -38,8 +45,12 @@ func AuthMiddleware(session *usecases.SessionService) func(fiber.Handler) fiber.
 
 			resolved, err := session.ResolveUser(c.Context(), tokenString)
 			if err != nil {
+				if !errors.Is(err, usecases.ErrSessionUserNotFound) {
+					return c.Status(fiber.StatusServiceUnavailable).SendString("Session service temporarily unavailable")
+				}
 				return c.Status(fiber.StatusUnauthorized).SendString("Invalid session")
 			}
+			c.Locals(sessionContextKey, resolved)
 
 			userIP := GetClientIP(c)
 

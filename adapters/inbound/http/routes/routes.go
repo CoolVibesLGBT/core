@@ -145,16 +145,21 @@ func NewRouter(deps Dependencies) *Router {
 	r.action.Register(constants.CMD_AUTH_CHECK, handlers.HandleAuthCheck(userService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_AUTH_REGISTER, handlers.HandleRegister(userService))
 	r.action.Register(constants.CMD_AUTH_LOGIN, handlers.HandleLogin(userService))
+	r.action.Register(constants.CMD_AUTH_LOGOUT, handlers.HandleLogout(sessionService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_USER_FETCH_PROFILE, handlers.HandleFetchUserProfile(userService))
 	r.action.Register(constants.CMD_USER_VIEW_PROFILE, handlers.HandleUserViewProfile(userService), middleware.AuthMiddleware(sessionService))
 
-	r.action.Register(constants.CMD_SEARCH_LOOKUP_USER, handlers.HandleGetUsersStartingWith(userService))
-	r.action.Register(constants.CMD_SEARCH_GLOBAL, handlers.HandleGlobalSearch(userService, postService, chatService))
+	r.action.Register(constants.CMD_SEARCH_LOOKUP_USER, handlers.HandleGetUsersStartingWith(userService), middleware.AuthMiddlewareWithoutCheck(sessionService))
+	r.action.Register(constants.CMD_SEARCH_GLOBAL, handlers.HandleGlobalSearch(userService, postService, chatService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 	r.action.Register(constants.CMD_SEARCH_TRENDS, handlers.HandleGetTrends(postService))
 
 	r.action.Register(constants.CMD_AUTH_USER_INFO, handlers.HandleUserInfo(userService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_USER_TRANSACTIONS, handlers.HandleWalletTransactions(paymentService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_PREMIUM_STATUS, handlers.HandlePremiumStatus(paymentService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_PREMIUM_LINK, handlers.HandlePremiumLink(paymentService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_PAYMENT_METHODS, handlers.HandleFetchPaymentMethods(systemService))
 	r.action.Register(constants.CMD_GET_NOTIFICATIONS, handlers.HandleGetNotifications(notificationService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_USER_MARK_NOTIFICATIONS_SEEN, handlers.HandleMarkNotificationsSeen(notificationService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_USER_GET_NOTIFICATIONS, handlers.HandleUserNotifications(userService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_USER_UPDATE_PREFERENCES, handlers.HandleSetUserPreferences(userService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_UPDATE_USER_PROFILE, handlers.HandleUpdateUserProfile(userService), middleware.AuthMiddleware(sessionService))
@@ -253,6 +258,7 @@ func NewRouter(deps Dependencies) *Router {
 
 	//CHAT
 	r.action.Register(constants.CMD_TYPING, handlers.HandleSendTypingEvent(chatService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_CHAT_GIFS_SEARCH, handlers.HandleGIFSearch, middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_CHAT_CREATE, handlers.HandleCreateChat(chatService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_CHAT_PARTICIPANT_ADD, handlers.HandleAddChatParticipant(chatService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_CHAT_PARTICIPANT_REMOVE, handlers.HandleRemoveChatParticipant(chatService), middleware.AuthMiddleware(sessionService))

@@ -3,7 +3,9 @@
 package managers
 
 import (
+	"context"
 	"core/application/ports"
+	"github.com/google/uuid"
 )
 
 type NotificationManager struct {
@@ -14,6 +16,6 @@ func NewNotificationManager(notificationRepo ports.NotificationReadMarker) *Noti
 	return &NotificationManager{notificationRepo: notificationRepo}
 }
 
-func (m *NotificationManager) MarkNotificationAsRead(notificationID string) error {
-	return m.notificationRepo.MarkNotificationAsRead(notificationID)
+func (m *NotificationManager) MarkNotificationAsRead(ctx context.Context, userID, notificationID uuid.UUID) (int64, error) {
+	return m.notificationRepo.MarkNotificationAsRead(ctx, userID, notificationID, false)
 }

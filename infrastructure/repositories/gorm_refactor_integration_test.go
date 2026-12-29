@@ -264,6 +264,14 @@ func TestGORMResourceLockSerializesFirstWritersAndRollsBackIntegration(t *testin
 }
 
 func TestGORMMatchingRanksAcrossBatchesAndAppliesCriteriaIntegration(t *testing.T) {
+	rankMatchingUsers := func(query *gorm.DB, principal models.User, criteria domainuser.MatchCriteria, limit int) ([]uuid.UUID, error) {
+		rows, err := rankedMatchingPage(query, principal, criteria, limit)
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = row.id
+		}
+		return ids, err
+	}
 	db := socialGraphIntegrationDB(t)
 	principal := models.User{Hobbies: pq.StringArray{"MUSIC"}, Languages: pq.StringArray{"en"}}
 	candidates := make([]models.User, 205)

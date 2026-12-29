@@ -7,13 +7,79 @@ import (
 	"core/models/notifications"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+// Dropping the fixture table would let the next INSERT fall through to
+// public.notification_deliveries. Reject new rows in the test schema instead.
+// NOT VALID preserves deliveries already queued during test setup.
+func rejectNotificationDeliveries(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	var schema string
+	if err := db.Raw("SELECT current_schema()").Scan(&schema).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(schema, "photo_test_") {
+		t.Fatalf("expected an isolated test schema, got %q", schema)
+	}
+	table := clause.Table{Name: schema + ".notification_deliveries"}
+	if err := db.Exec("ALTER TABLE ? ADD CONSTRAINT test_reject_delivery CHECK (false) NOT VALID", table).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func requireDeliveryRejection(t *testing.T, err error) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != "test_reject_delivery" {
+		t.Fatalf("expected the delivery insert to violate test_reject_delivery, got %v", err)
+	}
+}
+
+func TestNotificationOutboxPublishesOnlyEligibleInboxChangesIntegration(t *testing.T) {
+	db := socialGraphIntegrationDB(t)
+	sender, receiver := privatePhotoTestUsers(t, db)
+	repo := NewNotificationRepository(db, nil)
+	var updates []string
+	repo.SetInboxPublisher(func(recipient int64, kind string) {
+		if recipient != receiver.PublicID || recipient <= 0 {
+			t.Fatalf("wrong notification recipient %d", recipient)
+		}
+		updates = append(updates, kind)
+	})
+	ctx := context.Background()
+	for _, kind := range []string{"unread", "read", "muted"} {
+		item, err := repo.CreateNotification(ctx, sender.ID, receiver.ID, kind, "Title", "Body", notifications.NotificationPayload{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch kind {
+		case "read":
+			if _, err := repo.MarkNotificationAsRead(ctx, receiver.ID, item.ID, false); err != nil {
+				t.Fatal(err)
+			}
+		case "muted":
+			if err := db.Model(&receiver).Update("mute_push_notifications", true).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if worked, err := repo.ProcessNextNotification(ctx, time.Now().Add(time.Second)); !worked || err != nil {
+			t.Fatalf("processing %s: worked=%v err=%v", kind, worked, err)
+		}
+	}
+	if len(updates) != 1 || updates[0] != "unread" {
+		t.Fatalf("unexpected inbox changes without browser subscriptions: %v", updates)
+	}
+}
 
 func TestNotificationOutboxRetriesOnlyFailedEndpointsIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
@@ -28,6 +94,8 @@ func TestNotificationOutboxRetriesOnlyFailedEndpointsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewNotificationRepository(db, nil)
+	refreshes := 0
+	repo.SetInboxPublisher(func(int64, string) { refreshes++ })
 	calls := map[string]int{}
 	tags := []string{}
 	repo.newWebPushSender = func(*push.Options) (webPushSender, error) {
@@ -65,6 +133,9 @@ func TestNotificationOutboxRetriesOnlyFailedEndpointsIntegration(t *testing.T) {
 	}
 	if calls[subs[0].Endpoint] != 1 || calls[subs[1].Endpoint] != 2 {
 		t.Fatalf("successful endpoint retried: %v", calls)
+	}
+	if refreshes != 1 {
+		t.Fatalf("expected one inbox refresh across push retries, got %d", refreshes)
 	}
 	for _, tag := range tags {
 		if tag != item.ID.String() {
@@ -119,12 +190,9 @@ func TestNotificationOutboxConcurrentWorkersLeaseOneJobIntegration(t *testing.T)
 func TestFollowRollsBackWhenNotificationCannotBeQueuedIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
 	actor, target := privatePhotoTestUsers(t, db)
-	if err := db.Exec("DROP TABLE notification_deliveries").Error; err != nil {
-		t.Fatal(err)
-	}
-	if _, err := NewEngagementRepository(db).ApplyReciprocalUserInteraction(context.Background(), actor.ID, target.ID, socialIntent(t, "follow", true)); err == nil {
-		t.Fatal("follow committed without durable notification")
-	}
+	rejectNotificationDeliveries(t, db)
+	_, err := NewEngagementRepository(db).ApplyReciprocalUserInteraction(context.Background(), actor.ID, target.ID, socialIntent(t, "follow", true))
+	requireDeliveryRejection(t, err)
 	var count int64
 	if err := db.Model(&models.EngagementDetail{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("partial graph commit=%d %v", count, err)

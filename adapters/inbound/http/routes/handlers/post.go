@@ -97,7 +97,7 @@ func HandleCreate(s *usecases.PostService) fiber.Handler {
 
 		post, err := s.CreatePost(c.Context(), formParams, upload.FromMultipartFiles(images, videos), user, postKind)
 		if err != nil {
-			if isPollCreationValidationError(err) {
+			if isPollCreationValidationError(err) || errors.Is(err, constants.ErrPostLocationCoordinates) || errors.Is(err, constants.ErrInvalidInput) {
 				return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 			}
 			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrPostCreateFailed)
@@ -373,29 +373,32 @@ func HandlePostTip(s *usecases.PostService) fiber.Handler {
 			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUserUnauthorized)
 		}
 
-		postIdStr := c.FormValue("post_id")
-		if postIdStr == "" {
-			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "post_id is required")
+		// A transfer has one target, one amount and one retry key. Reject
+		// ambiguous values before a repository can perform any writes.
+		form, _ := c.MultipartForm()
+		for _, name := range []string{"post_id", "amount", "idempotency_key"} {
+			if len(c.Request().URI().QueryArgs().PeekMulti(name)) > 0 ||
+				(form != nil && len(form.Value[name]) > 1) ||
+				(form == nil && len(c.Request().PostArgs().PeekMulti(name)) > 1) {
+				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+			}
 		}
-
-		postId, err := strconv.ParseInt(postIdStr, 10, 64)
-		if err != nil {
-			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "invalid post_id: "+err.Error())
+		postId, err := strconv.ParseInt(c.FormValue("post_id"), 10, 64)
+		if err != nil || postId <= 0 {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}
-
-		amountStr := c.FormValue("amount")
-		if amountStr == "" {
-			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "amount is required")
-		}
-
-		amount, err := parseTipAmount(amountStr)
+		amount, err := parseTipAmount(c.FormValue("amount"))
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "invalid amount: "+err.Error())
 		}
-
 		idempotencyKey := strings.TrimSpace(c.Get("Idempotency-Key"))
+		formKey := strings.TrimSpace(c.FormValue("idempotency_key"))
+		if len(c.Request().Header.PeekAll("Idempotency-Key")) > 1 ||
+			(idempotencyKey != "" && formKey != "" && idempotencyKey != formKey) {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+		}
 		if idempotencyKey == "" {
-			idempotencyKey = strings.TrimSpace(c.FormValue("idempotency_key"))
+			idempotencyKey = formKey
 		}
 		balance, err := s.Tip(c.Context(), postId, user, amount, idempotencyKey)
 		if err != nil {
@@ -421,8 +424,14 @@ func HandlePostTip(s *usecases.PostService) fiber.Handler {
 			return utils.SendErrorWithMessage(c, fiber.StatusInternalServerError, constants.ErrInvalidAction, "Failed to tip post.")
 		}
 
+		if balance == nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrInternalServer)
+		}
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
-			"balance": balance,
+			"post_id":         strconv.FormatInt(postId, 10),
+			"amount":          amount.String(),
+			"balance":         balance.String(),
+			"idempotency_key": idempotencyKey,
 		}, "Post tipped successfully")
 	}
 }

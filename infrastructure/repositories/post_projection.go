@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"core/application/types"
+	domainuser "core/domain/user"
 	"core/models"
 	"core/models/media"
 	"core/models/post"
@@ -9,6 +10,7 @@ import (
 	"core/models/taxonomy"
 	modelutils "core/models/utils"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -193,7 +195,7 @@ func projectPublicPostAuthor(source models.User) types.PublicPostAuthor {
 		DisplayName:     source.DisplayName,
 		Bio:             copyLocalized(source.Bio),
 		Website:         source.Website,
-		DateOfBirth:     source.DateOfBirth,
+		Age:             domainuser.PublicAge(source.DateOfBirth, time.Now()),
 		PrivacyLevel:    string(source.PrivacyLevel),
 		IsOnline:        source.IsOnline,
 		IsPremium:       source.IsPremium,

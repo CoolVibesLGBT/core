@@ -30,7 +30,7 @@ func TestRegisterUserCreatesUserAndReturnsIssuedToken(t *testing.T) {
 		WithEventPublisher(events),
 	)
 
-	user, token, err := service.RegisterUser(context.Background(), RegisterInput{
+	user, token, err := service.RegisterUser(context.Background(), RegisterInput{AdultConsent: true,
 		Name:           "  Alice Wonderland  ",
 		Nickname:       "AliceHandle",
 		Password:       "secret-123",
@@ -72,10 +72,7 @@ func TestRegisterUserCreatesUserAndReturnsIssuedToken(t *testing.T) {
 	if userRepo.checkedNameOrMail != "" {
 		t.Fatalf("combined identity lookup should not be used, got %q", userRepo.checkedNameOrMail)
 	}
-	wantCaptchaToken := ""
-	if constants.CAPTCHA_ENABLED {
-		wantCaptchaToken = "captcha-token"
-	}
+	wantCaptchaToken := "captcha-token"
 	if captcha.token != wantCaptchaToken {
 		t.Fatalf("captcha token = %q, want %q", captcha.token, wantCaptchaToken)
 	}
@@ -122,7 +119,7 @@ func TestRegisterUserRejectsUsernameAndEmailCollisionsSeparately(t *testing.T) {
 				WithPasswordHasher(hasher),
 			)
 
-			_, _, err := service.RegisterUser(context.Background(), RegisterInput{
+			_, _, err := service.RegisterUser(context.Background(), RegisterInput{AdultConsent: true,
 				Name: "Alice", Nickname: "AliceHandle", Password: "secret-123",
 				Domain: string(models.CoolVibes), Email: "Alice@Example.COM",
 			})
@@ -162,23 +159,34 @@ func TestRegisterUserRespectsCaptchaEnabled(t *testing.T) {
 		WithPublicIDGenerator(&fakePublicIDGenerator{next: 4242}),
 	)
 
-	_, _, err := service.RegisterUser(context.Background(), RegisterInput{
+	_, _, err := service.RegisterUser(context.Background(), RegisterInput{AdultConsent: true,
 		Name: "alice", Nickname: "Alice", Password: "secret-123", Domain: string(models.CoolVibes), Email: "alice@example.com",
 	})
-	if constants.CAPTCHA_ENABLED {
-		if !errors.Is(err, constants.ErrInvalidCaptcha) {
-			t.Fatalf("expected invalid captcha error, got %v", err)
-		}
-		if userRepo.created != nil {
-			t.Fatal("user should not be created when captcha fails")
-		}
-	} else {
-		if err != nil {
-			t.Fatalf("registration without captcha failed: %v", err)
-		}
-		if userRepo.created == nil {
-			t.Fatal("expected user to be created with captcha disabled")
-		}
+	if !errors.Is(err, constants.ErrInvalidCaptcha) || userRepo.created != nil {
+		t.Fatalf("invalid proof accepted: %v", err)
+	}
+}
+
+func TestRegistrationCaptchaRequiredAndDisabled(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		enabled  bool
+		verifier ports.CaptchaVerifier
+		wantErr  error
+	}{
+		{"disabled", false, &fakeCaptchaVerifier{valid: false}, nil},
+		{"missing verifier", true, nil, ErrCaptchaNotConfigured},
+		{"provider unavailable", true, &fakeCaptchaVerifier{err: errors.New("private provider detail")}, ErrCaptchaUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeUserRepository{}
+			s := NewUserService(repo, nil, nil, nil, nil, WithRegistrationCaptcha(tc.enabled, tc.verifier),
+				WithPasswordHasher(&fakePasswordHasher{}), WithTokenIssuer(&fakeTokenIssuer{token: "issued-token"}), WithPublicIDGenerator(&fakePublicIDGenerator{next: 4242}))
+			_, _, err := s.RegisterUser(context.Background(), RegisterInput{AdultConsent: true, Name: "Alice", Nickname: "alice", Password: "secret-123", Domain: string(models.CoolVibes)})
+			if !errors.Is(err, tc.wantErr) || (repo.created != nil) != (tc.wantErr == nil) {
+				t.Fatalf("registration err=%v created=%v", err, repo.created != nil)
+			}
+		})
 	}
 }
 
@@ -200,7 +208,7 @@ func TestRegisterUserAppliesNamedReferralCode(t *testing.T) {
 		WithPublicIDGenerator(&fakePublicIDGenerator{next: 4243}),
 	)
 
-	user, _, err := service.RegisterUser(context.Background(), RegisterInput{
+	user, _, err := service.RegisterUser(context.Background(), RegisterInput{AdultConsent: true,
 		Name:           "bob",
 		Nickname:       "Bob",
 		Password:       "secret-123",
@@ -398,7 +406,7 @@ func TestRegistrationDoesNotSilentlyLoseReferralReward(t *testing.T) {
 			}
 			service := NewUserService(userRepo, &fakePostRepository{}, &fakeMediaRepository{}, &fakeEngagementRepository{}, &fakeNotificationRepository{},
 				WithCaptchaVerifier(&fakeCaptchaVerifier{valid: true}), WithPasswordHasher(&fakePasswordHasher{}), WithTokenIssuer(&fakeTokenIssuer{token: "token"}), WithPublicIDGenerator(&fakePublicIDGenerator{next: 4243}))
-			user, token, err := service.RegisterUser(context.Background(), RegisterInput{Name: "New user", Nickname: "new_user", Password: "secret-123", Domain: string(models.CoolVibes), Referral: "referrer", Captcha: "captcha"})
+			user, token, err := service.RegisterUser(context.Background(), RegisterInput{AdultConsent: true, Name: "New user", Nickname: "new_user", Password: "secret-123", Domain: string(models.CoolVibes), Referral: "referrer", Captcha: "captcha"})
 			if !errors.Is(err, expected) {
 				t.Fatalf("registration error = %v, want %v", err, expected)
 			}

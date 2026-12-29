@@ -4,7 +4,6 @@ import (
 	"context"
 	"core/constants"
 	"core/models"
-	"database/sql"
 	"encoding/json"
 	"os"
 	"strings"
@@ -171,41 +170,13 @@ func TestRecordViewOnceIsIdempotentIntegration(t *testing.T) {
 }
 
 func TestFirstViewAndFirstAmountWriteShareOneAggregateIntegration(t *testing.T) {
-	db := locationRaceIntegrationDB(t)
-	if !db.Migrator().HasTable(&models.User{}) || !db.Migrator().HasTable(&models.Engagement{}) {
-		t.Skip("engagement schema is not migrated in TEST_DATABASE_URL")
+	// Keep independent writer transactions and the unique owner index. The
+	// schema also isolates the reciprocal view, delivery job and lock rows.
+	if os.Getenv("TEST_DATABASE_URL") == "" && os.Getenv("ENV") == "test" {
+		t.Setenv("TEST_DATABASE_URL", os.Getenv("DATABASE_URL"))
 	}
-	var indexName sql.NullString
-	if err := db.Raw("SELECT to_regclass('public.uidx_engagements_contentable')").Scan(&indexName).Error; err != nil {
-		t.Fatalf("check engagement aggregate index: %v", err)
-	}
-	if !indexName.Valid {
-		t.Skip("uidx_engagements_contentable is not migrated in TEST_DATABASE_URL")
-	}
-
-	basePublicID := time.Now().UTC().UnixNano()
-	viewer := models.User{
-		ID: uuid.New(), PublicID: basePublicID, Domain: models.CoolVibes,
-		UserName: "mixed-viewer-" + uuid.NewString(), DisplayName: "Viewer", UserRole: constants.UserRoleUser,
-	}
-	target := models.User{
-		ID: uuid.New(), PublicID: basePublicID + 1, Domain: models.CoolVibes,
-		UserName: "mixed-target-" + uuid.NewString(), DisplayName: "Target", UserRole: constants.UserRoleUser,
-	}
-	if err := db.Omit(clause.Associations).Create(&[]models.User{viewer, target}).Error; err != nil {
-		t.Fatalf("create mixed engagement users: %v", err)
-	}
-	t.Cleanup(func() {
-		var aggregateIDs []uuid.UUID
-		db.Model(&models.Engagement{}).
-			Where("contentable_id = ? AND contentable_type = ?", target.ID, models.EngagementContentableTypeUser).
-			Pluck("id", &aggregateIDs)
-		if len(aggregateIDs) > 0 {
-			db.Where("engagement_id IN ?", aggregateIDs).Delete(&models.EngagementDetail{})
-			db.Where("id IN ?", aggregateIDs).Delete(&models.Engagement{})
-		}
-		db.Unscoped().Where("id IN ?", []uuid.UUID{viewer.ID, target.ID}).Delete(&models.User{})
-	})
+	db := socialGraphIntegrationDB(t)
+	viewer, target := privatePhotoTestUsers(t, db)
 
 	repo := NewEngagementRepository(db)
 	errorsByWriter := make(chan error, 2)
@@ -237,4 +208,6 @@ func TestFirstViewAndFirstAmountWriteShareOneAggregateIntegration(t *testing.T) 
 	if aggregateCount != 1 {
 		t.Fatalf("first view + amount created %d aggregates, want 1", aggregateCount)
 	}
+	assertUserEngagementCount(t, db, target.ID, "view_received_count", 1)
+	assertUserEngagementCount(t, db, target.ID, "tip_count", 1)
 }

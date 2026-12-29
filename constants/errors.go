@@ -127,6 +127,8 @@ const (
 	ErrInvalidLongitude ErrorCode = "INVALID_LONGITUDE"
 
 	// Payment
+	ErrBillingUnavailable       ErrorCode = "BILLING_UNAVAILABLE"
+	ErrBillingConflict          ErrorCode = "BILLING_CONFLICT"
 	ErrPaymentMethodNotFound    ErrorCode = "PAYMENT_METHOD_NOT_FOUND"
 	ErrPaymentMethodFetchFailed ErrorCode = "PAYMENT_METHOD_FETCH_FAILED"
 
@@ -177,6 +179,7 @@ const (
 	ErrPrivateViewEngagements                      ErrorCode = "PRIVATE_VIEW_ENGAGEMENTS"
 	ErrPrivateEngagements                          ErrorCode = "PRIVATE_ENGAGEMENTS"
 	ErrUserIDRequired                              ErrorCode = "USER_ID_REQUIRED"
+	ErrCaptchaUnavailable                          ErrorCode = "CAPTCHA_UNAVAILABLE"
 	ErrCaptchaNotConfigured                        ErrorCode = "CAPTCHA_NOT_CONFIGURED"
 	ErrPasswordNotConfigured                       ErrorCode = "PASSWORD_NOT_CONFIGURED"
 	ErrTokenIssuerNotConfigured                    ErrorCode = "TOKEN_ISSUER_NOT_CONFIGURED"
@@ -336,6 +339,7 @@ var ErrorMessages = map[ErrorCode]string{
 	ErrPrivateViewEngagements:                      "profile view engagements are private",
 	ErrPrivateEngagements:                          "these user engagements are private",
 	ErrUserIDRequired:                              "user_id is required",
+	ErrCaptchaUnavailable:                          "registration verification unavailable",
 	ErrCaptchaNotConfigured:                        "captcha verifier is not configured",
 	ErrPasswordNotConfigured:                       "password hasher is not configured",
 	ErrTokenIssuerNotConfigured:                    "token issuer is not configured",
@@ -576,6 +580,8 @@ var ErrorMessages = map[ErrorCode]string{
 	ErrNotificationsFetchFailed: "Failed to fetch notifications.",
 
 	// Payment
+	ErrBillingUnavailable:       "Billing is unavailable.",
+	ErrBillingConflict:          "Refresh your subscription status and retry.",
 	ErrPaymentMethodNotFound:    "Payment method not found.",
 	ErrPaymentMethodFetchFailed: "Failed to fetch payment method.",
 

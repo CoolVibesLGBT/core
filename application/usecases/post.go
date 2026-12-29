@@ -48,6 +48,13 @@ func (s *PostService) ServiceName() string {
 }
 
 func (s *PostService) CreatePost(context context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User, postKind post.PostKind) (*types.PublicPost, error) {
+	if postKind == post.PostKindCheckIn {
+		fields, err := checkInFields(values)
+		if err != nil {
+			return nil, err
+		}
+		values = fields
+	}
 	_post, err := s.postRepo.CreateContentablePost(context, values, files, author, string(postKind), nil)
 	if err != nil {
 		return nil, err

@@ -638,6 +638,13 @@ func TestHandleUserDeleteUsesAuthenticatedUserID(t *testing.T) {
 	}
 }
 
+func closeHandlerResponse(t *testing.T, response *http.Response) {
+	t.Helper()
+	if err := response.Body.Close(); err != nil {
+		t.Errorf("close response body: %v", err)
+	}
+}
+
 func performMultipartHandlerRequest(t *testing.T, handler fiber.Handler, authUser *models.User, fields map[string]string, files map[string][]byte) *http.Response {
 	t.Helper()
 	app := fiber.New()

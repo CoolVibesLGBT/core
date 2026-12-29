@@ -5,6 +5,7 @@ import (
 	domainevents "core/domain/events"
 	domainmedia "core/domain/media"
 	domainuser "core/domain/user"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -24,7 +25,24 @@ type TokenIssuer interface {
 }
 
 type UserTokenDecoder interface {
-	DecodeUserPublicID(token string) (int64, error)
+	DecodeUserPublicID(ctx context.Context, token string) (int64, error)
+}
+
+// SessionIdentity is derived exclusively from a verified signed token.
+// The bearer credential itself never reaches storage or the socket registry.
+type SessionIdentity struct {
+	Key        string
+	UserID     uuid.UUID
+	PublicID   int64
+	ValidUntil time.Time
+}
+
+type SessionTokenDecoder interface {
+	DecodeSession(token string) (SessionIdentity, error)
+}
+
+type SessionRevocationObserver interface {
+	DisconnectSession(key string)
 }
 
 // SessionUser is the narrow read model required by authenticated request hot
@@ -45,7 +63,8 @@ type SessionUser struct {
 }
 
 type SessionRepository interface {
-	GetSessionUserByPublicID(ctx context.Context, publicID int64) (*SessionUser, error)
+	GetSessionUserByPublicID(ctx context.Context, identity SessionIdentity) (*SessionUser, error)
+	RevokeSession(ctx context.Context, identity SessionIdentity) error
 	UpdateLocation(ctx context.Context, userID uuid.UUID, ip string) error
 }
 
