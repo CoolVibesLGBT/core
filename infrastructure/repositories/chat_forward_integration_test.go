@@ -33,6 +33,12 @@ func TestChatForwardIntegration(t *testing.T) {
 		{ID: uuid.New(), PublicID: node.Generate().Int64(), AuthorID: author.ID, ContentableType: &contentType, ContentableID: &source.ID, PostKind: post.PostKindMessage, Extras: datatypes.JSON(`{"emoticon":{"kind":"sticker","id":"505b5ae14b0e1be1","url":"/animations/telegram/stickers/505b5ae14b0e1be1.tgs","emoji":"👋"}}`)},
 		{ID: uuid.New(), PublicID: node.Generate().Int64(), AuthorID: author.ID, ContentableType: &contentType, ContentableID: &source.ID, PostKind: post.PostKindMessage},
 	}
+	// PostgreSQL stores microseconds. Give each message a distinct, exactly
+	// representable time so the attribution check also catches swapped dates.
+	firstSentAt := time.Now().UTC().Add(-time.Second).Truncate(time.Microsecond)
+	for i := range originals {
+		originals[i].CreatedAt = firstSentAt.Add(time.Duration(i) * time.Microsecond)
+	}
 	if err := db.Omit(clause.Associations).Create(&originals).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -78,8 +84,11 @@ func TestChatForwardIntegration(t *testing.T) {
 	}
 	for i, item := range forwarded {
 		origin := chat.ForwardOriginFromExtras(item.Extras)
-		if item.ID == originals[i].ID || item.AuthorID != author.ID || item.ContentableID == nil || *item.ContentableID != target.ID || origin == nil || origin.Name != author.UserName || !origin.Date.Equal(originals[i].CreatedAt) {
-			t.Fatal("forward origin or target incorrect")
+		if item.ID == originals[i].ID || item.AuthorID != author.ID || item.ContentableID == nil || *item.ContentableID != target.ID {
+			t.Fatalf("forward %d: incorrect message ID, author or target", i)
+		}
+		if origin == nil || origin.Name != author.UserName || !origin.Date.Equal(originals[i].CreatedAt) {
+			t.Fatalf("forward %d: got origin %+v, want %q at %s", i, origin, author.UserName, originals[i].CreatedAt)
 		}
 	}
 	var destination chat.Chat
