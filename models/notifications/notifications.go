@@ -5,6 +5,8 @@ import (
 	"core/models"
 	modelutils "core/models/utils"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -75,6 +77,27 @@ type NotificationPayload struct {
 	Silent             bool     `json:"silent,omitempty"`             // Sessiz bildirim
 	URL                string   `json:"url,omitempty"`                // Bildirim tıklanınca açılacak URL
 	Data               any      `json:"data,omitempty"`               // Ek custom veri (mesaj ID vs)
+}
+
+// FollowPayload describes the actor's change from the followee's perspective.
+func FollowPayload(actor models.User, language string, enabled bool) (string, NotificationPayload) {
+	name := "@" + actor.UserName
+	turkish := strings.EqualFold(strings.Split(strings.ReplaceAll(language, "_", "-"), "-")[0], "tr")
+	kind, title, body := NotificationTypeFollow, "New follower", name+" started following you."
+	if !enabled {
+		kind, title, body = NotificationTypeUnFollow, "Follow removed", name+" unfollowed you."
+	}
+	if turkish {
+		if enabled {
+			title, body = "Yeni takipçi", name+" seni takip etmeye başladı."
+		} else {
+			title, body = "Takip sona erdi", name+" seni takip etmeyi bıraktı."
+		}
+	}
+	return kind, NotificationPayload{
+		Title: title, Body: body, URL: "/" + actor.UserName,
+		Data: map[string]string{"user_id": strconv.FormatInt(actor.PublicID, 10)},
+	}
 }
 
 type Action struct {

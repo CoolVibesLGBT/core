@@ -152,6 +152,7 @@ func (r *UserRepository) publicProfileQuery(input string) *gorm.DB {
 }
 
 type publicUserProjectionRow struct {
+	ViewerReaction  string                 `gorm:"column:viewer_reaction"`
 	CursorCreatedAt time.Time              `gorm:"column:cursor_created_at"`
 	CursorID        uuid.UUID              `gorm:"column:cursor_id"`
 	PublicID        int64                  `gorm:"column:public_id"`
@@ -280,6 +281,23 @@ func (r *UserRepository) SearchPublicUsers(filters types.Filter) ([]types.Public
 	return result, nil
 }
 
+// Project only the viewer's outgoing profile reaction. A scalar lookup keeps
+// the number of people and the distance cursor independent of engagement rows.
+func selectPeople(db *gorm.DB, viewer *types.Actor, columns string, args ...any) *gorm.DB {
+	if viewer != nil && viewer.ID != uuid.Nil {
+		reaction := repositorySubquery(db).Table("engagement_details AS reaction").
+			Select("CASE WHEN reaction.kind = ? THEN 'like' ELSE 'dislike' END", models.EngagementKindLikeGiven).
+			Joins("JOIN engagements AS profile ON profile.id = reaction.engagement_id").
+			Where("profile.contentable_type = ? AND profile.contentable_id = ?", models.EngagementContentableTypeUser, viewer.ID).
+			Where("reaction.engager_id = ? AND reaction.engagee_id = users.id", viewer.ID).
+			Where("reaction.kind IN ?", []models.EngagementKind{models.EngagementKindLikeGiven, models.EngagementKindDislikeGiven}).
+			Order("reaction.updated_at DESC, reaction.id DESC").Limit(1)
+		columns += ", (?) AS viewer_reaction"
+		args = append(args, reaction)
+	}
+	return db.Select(columns, args...)
+}
+
 func (r *UserRepository) publicUserSearchProjectionQuery(filters types.Filter) *gorm.DB {
 	query := ""
 	if filters.Search != nil {
@@ -293,9 +311,7 @@ func (r *UserRepository) publicUserSearchProjectionQuery(filters types.Filter) *
 	if filters.Context != nil {
 		db = db.WithContext(filters.Context)
 	}
-	db = db.
-		Table("users").
-		Select(`
+	db = selectPeople(db.Table("users"), filters.AuthUser, `
 			users.public_id,
 			users.user_name,
 			users.display_name,
@@ -392,15 +408,16 @@ func (row publicUserProjectionRow) profileView() types.PublicUserProfile {
 
 func (row publicUserProjectionRow) summaryView() types.PublicUserSummary {
 	return types.PublicUserSummary{
-		Age:         domainuser.PublicAge(row.DateOfBirth, time.Now()),
-		ID:          types.SnowflakeID(row.PublicID),
-		PublicID:    types.SnowflakeID(row.PublicID),
-		UserName:    row.UserName,
-		DisplayName: row.DisplayName,
-		Bio:         projectionLocalizedString(row.Bio),
-		IsOnline:    row.IsOnline,
-		Location:    row.locationView(),
-		Avatar:      projectionMedia(row.AvatarURL, row.AvatarVariants),
+		ViewerReaction: row.ViewerReaction,
+		Age:            domainuser.PublicAge(row.DateOfBirth, time.Now()),
+		ID:             types.SnowflakeID(row.PublicID),
+		PublicID:       types.SnowflakeID(row.PublicID),
+		UserName:       row.UserName,
+		DisplayName:    row.DisplayName,
+		Bio:            projectionLocalizedString(row.Bio),
+		IsOnline:       row.IsOnline,
+		Location:       row.locationView(),
+		Avatar:         projectionMedia(row.AvatarURL, row.AvatarVariants),
 	}
 }
 
@@ -1053,6 +1070,7 @@ const nearbyGridSQL = "(ST_SnapToGrid(nearby_locations.location_point::geometry,
 const nearbyDistanceSQL = nearbyGridSQL + " <-> " + nearbyPointSQL
 
 type nearbyUserRow struct {
+	ViewerReaction string         `gorm:"column:viewer_reaction"`
 	PublicID       int64          `gorm:"column:public_id"`
 	UserName       string         `gorm:"column:user_name"`
 	DisplayName    string         `gorm:"column:display_name"`
@@ -1153,8 +1171,8 @@ func (r *UserRepository) nearbyUsersLocationQuery(filters types.Filter, lat, lng
 			ON nearby_locations.contentable_id = users.id
 			AND nearby_locations.contentable_type = 'user'
 			AND nearby_locations.deleted_at IS NULL
-			AND nearby_locations.location_point IS NOT NULL`).
-		Select(nearbyUserProjection(true), lng, lat)
+			AND nearby_locations.location_point IS NOT NULL`)
+	query = selectPeople(query, filters.AuthUser, nearbyUserProjection(true), lng, lat)
 
 	if filters.Cursor != nil {
 		if filters.Distance == nil {
@@ -1185,23 +1203,24 @@ func (r *UserRepository) nearbyUsersWithoutLocationQuery(filters types.Filter) *
             users.date_of_birth, users.is_premium, avatar_media.public_id AS avatar_public_id,
             avatar_file.url AS avatar_url, avatar_file.variants AS avatar_variants`)
 	}
-	return query.Joins(`LEFT JOIN locations AS nearby_locations
+	query = query.Joins(`LEFT JOIN locations AS nearby_locations
 			ON nearby_locations.contentable_id = users.id
 			AND nearby_locations.contentable_type = 'user'
-			AND nearby_locations.deleted_at IS NULL`).
-		Select(nearbyUserProjection(false))
+			AND nearby_locations.deleted_at IS NULL`)
+	return selectPeople(query, filters.AuthUser, nearbyUserProjection(false))
 }
 
 func nearbyUsersFromRows(rows []nearbyUserRow) []types.NearbyUser {
 	users := make([]types.NearbyUser, 0, len(rows))
 	for _, row := range rows {
 		user := types.NearbyUser{
-			PublicID:    types.SnowflakeID(row.PublicID),
-			UserName:    row.UserName,
-			DisplayName: row.DisplayName,
-			Age:         domainuser.PublicAge(row.DateOfBirth, time.Now()),
-			IsOnline:    row.IsOnline,
-			IsPremium:   row.IsPremium,
+			ViewerReaction: row.ViewerReaction,
+			PublicID:       types.SnowflakeID(row.PublicID),
+			UserName:       row.UserName,
+			DisplayName:    row.DisplayName,
+			Age:            domainuser.PublicAge(row.DateOfBirth, time.Now()),
+			IsOnline:       row.IsOnline,
+			IsPremium:      row.IsPremium,
 		}
 		if row.Latitude != nil && row.Longitude != nil {
 			user.Location = &types.NearbyLocation{Latitude: *row.Latitude, Longitude: *row.Longitude}

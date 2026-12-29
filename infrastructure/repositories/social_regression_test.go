@@ -170,6 +170,9 @@ func TestProfileViewChecksBlockIntegration(t *testing.T) {
 func TestFollowDirectionCountsAndCancellationIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
 	actor, target := privatePhotoTestUsers(t, db)
+	if err := db.Model(&target).Update("default_language", "tr").Error; err != nil {
+		t.Fatal(err)
+	}
 	repo := NewEngagementRepository(db)
 	for i := 0; i < 3; i++ {
 		if _, err := repo.ApplyReciprocalUserInteraction(context.Background(), actor.ID, target.ID, socialIntent(t, "follow", true)); err != nil {
@@ -184,8 +187,8 @@ func TestFollowDirectionCountsAndCancellationIntegration(t *testing.T) {
 	if err := db.Model(&notifications.Notification{}).Count(&count).Error; err != nil {
 		t.Fatal(err)
 	}
-	if count != 2 {
-		t.Fatalf("follow replay duplicated notifications=%d", count)
+	if count != 1 {
+		t.Fatalf("expected one follow notification, got %d", count)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -193,6 +196,47 @@ func TestFollowDirectionCountsAndCancellationIntegration(t *testing.T) {
 		t.Fatal("cancelled context was ignored")
 	}
 	assertUserEngagementCount(t, db, actor.ID, "following_count", 1)
+	for i := 0; i < 2; i++ {
+		if _, err := repo.ApplyReciprocalUserInteraction(context.Background(), actor.ID, target.ID, socialIntent(t, "follow", false)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var items []notifications.Notification
+	if err := db.Find(&items).Error; err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{notifications.NotificationTypeFollow: true, notifications.NotificationTypeUnFollow: true}
+	for _, item := range items {
+		if !want[item.Type] || item.UserID != target.ID || item.SenderID == nil || *item.SenderID != actor.ID {
+			t.Fatalf("unexpected %s from %v to %v", item.Type, item.SenderID, item.UserID)
+		}
+		if item.Payload.URL != "/"+actor.UserName || item.Payload.Body != item.Message ||
+			(item.Type == notifications.NotificationTypeFollow && item.Payload.Title != "Yeni takipçi") ||
+			(item.Type == notifications.NotificationTypeUnFollow && item.Payload.Title != "Takip sona erdi") {
+			t.Fatalf("invalid actor link or message for %s: %+v", item.Type, item.Payload)
+		}
+		delete(want, item.Type)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing notifications: %v", want)
+	}
+	outbox := NewNotificationRepository(db, nil)
+	var published []string
+	outbox.SetInboxPublisher(func(recipient int64, kind string) {
+		if recipient != target.PublicID {
+			t.Errorf("%s delivered to %d, want %d", kind, recipient, target.PublicID)
+		}
+		published = append(published, kind)
+	})
+	for i := 0; i < 3; i++ {
+		worked, err := outbox.ProcessNextNotification(context.Background(), time.Now().Add(time.Second))
+		if err != nil || worked != (i < 2) {
+			t.Fatalf("expected exactly two jobs, step %d worked=%v err=%v", i, worked, err)
+		}
+	}
+	if len(published) != 2 || published[0] != notifications.NotificationTypeFollow || published[1] != notifications.NotificationTypeUnFollow {
+		t.Fatalf("unexpected inbox updates: %v", published)
+	}
 }
 
 func TestConcurrentNotificationFetchDoesNotShowTwiceIntegration(t *testing.T) {

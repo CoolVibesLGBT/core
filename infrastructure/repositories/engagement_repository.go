@@ -512,7 +512,7 @@ func (r *EngagementRepository) ApplyReciprocalUserInteraction(
 			return (&PrivatePhotoRepository{db: tx}).RevokePrivatePhotoAccessBetween(ctx, actorID, targetID, time.Now().UTC())
 		}
 		if intent.Interaction() == domainuser.InteractionFollow && transition.Changed {
-			return enqueueFollowNotifications(tx, actorID, targetID, transition.Enabled)
+			return enqueueFollowNotification(tx, actorID, targetID, transition.Enabled)
 		}
 		return nil
 	})

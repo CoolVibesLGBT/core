@@ -43,6 +43,7 @@ func HandleGlobalSearch(userService *usecases.UserService, postService *usecases
 			)
 		}
 
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		viewer, _ := middleware.GetAuthenticatedUser(c)
 		filters, err := ParseFilters(c, viewer)
 		if err != nil {

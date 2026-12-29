@@ -534,6 +534,7 @@ func HandleGetUsersStartingWith(s *usecases.UserService) fiber.Handler {
 		if len([]rune(searchStr)) > 120 {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		viewer, _ := middleware.GetAuthenticatedUser(c)
 		users, err := s.SearchPublicUsers(types.Filter{AuthUser: actorFromUser(viewer), Context: c.Context(), Search: &searchStr, Limit: limit})
 		if err != nil {

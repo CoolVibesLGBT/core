@@ -900,59 +900,10 @@ func (s *UserService) applyFollowIntent(ctx context.Context, followerID, followe
 	}
 
 	if !s.socialNotificationsTransactional() {
-		if transition.Enabled {
-			// Follow started
-			notificationTitleToFollowee := "New Follower"
-			notificationBodyToFollowee := followerUser.UserName + " started following you."
-
-			payloadToFollowee := notifications.NotificationPayload{
-				Title: notificationTitleToFollowee,
-				Body:  notificationBodyToFollowee,
-			}
-			err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, notifications.NotificationTypeFollow, notificationTitleToFollowee, notificationBodyToFollowee, payloadToFollowee)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followeeUser.ID, err)
-			}
-
-			notificationTitleToFollower := "Follow Started"
-			notificationBodyToFollower := "You started following " + followeeUser.UserName + "."
-
-			payloadToFollower := notifications.NotificationPayload{
-				Title: notificationTitleToFollower,
-				Body:  notificationBodyToFollower,
-			}
-			err = s.notificationRepo.SendNotificationToUser(ctx, *followeeUser, *followerUser, notifications.NotificationTypeFollow, notificationTitleToFollower, notificationBodyToFollower, payloadToFollower)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followerUser.ID, err)
-			}
-
-		} else {
-			// Follow stopped
-			notificationTitleToFollowee := "Unfollowed"
-			notificationBodyToFollowee := followerUser.UserName + " unfollowed you."
-
-			payloadToFollowee := notifications.NotificationPayload{
-				Title: notificationTitleToFollowee,
-				Body:  notificationBodyToFollowee,
-			}
-			err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, notifications.NotificationTypeUnFollow, notificationTitleToFollowee, notificationBodyToFollowee, payloadToFollowee)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followeeUser.ID, err)
-			}
-
-			notificationTitleToFollower := "Unfollowed"
-			notificationBodyToFollower := "You unfollowed " + followeeUser.UserName + "."
-
-			payloadToFollower := notifications.NotificationPayload{
-				Title: notificationTitleToFollower,
-				Body:  notificationBodyToFollower,
-			}
-			err = s.notificationRepo.SendNotificationToUser(ctx, *followeeUser, *followerUser, notifications.NotificationTypeUnFollow, notificationTitleToFollower, notificationBodyToFollower, payloadToFollower)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followerUser.ID, err)
-			}
+		kind, payload := notifications.FollowPayload(*followerUser, followeeUser.DefaultLanguage, transition.Enabled)
+		if err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, kind, payload.Title, payload.Body, payload); err != nil {
+			fmt.Printf("Failed to send notification to user %s: %v\n", followeeUser.ID, err)
 		}
-
 	}
 
 	if err := s.publishEvent(ctx, domainuser.NewInteractionToggledEvent(followerID, followeeID, domainuser.InteractionFollow, transition.Enabled, time.Now().UTC())); err != nil {

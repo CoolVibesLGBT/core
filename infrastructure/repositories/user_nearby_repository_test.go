@@ -1,7 +1,9 @@
 package repositories
 
 import (
+	"context"
 	"core/application/types"
+	domainuser "core/domain/user"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -139,7 +141,7 @@ func TestGuestDiscoveryNeverUsesOrReturnsCoordinates(t *testing.T) {
 	if query.Error != nil || !strings.Contains(sql, "users.public_id asc") {
 		t.Fatalf("guest query: %v %s", query.Error, sql)
 	}
-	for _, forbidden := range []string{"join locations", "location_point", "latitude", "longitude", "is_online", "distance", "<->"} {
+	for _, forbidden := range []string{"join locations", "location_point", "latitude", "longitude", "is_online", "distance", "<->", "viewer_reaction", "engagement_details"} {
 		if strings.Contains(sql, forbidden) {
 			t.Fatalf("guest response includes %q: %s", forbidden, sql)
 		}
@@ -153,5 +155,62 @@ func TestAuthenticatedPeopleSearchExcludesBlocksInBothDirections(t *testing.T) {
 	sql := strings.ToLower(query.Statement.SQL.String())
 	if query.Error != nil || strings.Count(sql, "users.id not in") != 2 || !strings.Contains(sql, "nearby_blocks.kind") {
 		t.Fatalf("search block filters missing: %v %s", query.Error, sql)
+	}
+}
+
+func TestDiscoveryShowsOnlyViewerProfileReactionIntegration(t *testing.T) {
+	db := socialGraphIntegrationDB(t)
+	viewer, peer := privatePhotoTestUsers(t, db)
+	repo := &UserRepository{db: db}
+	engagements := NewEngagementRepository(db)
+	ctx := context.Background()
+	filters := types.Filter{Context: ctx, AuthUser: &types.Actor{ID: viewer.ID, PublicID: viewer.PublicID}, Search: &peer.UserName}
+	var geo bool
+	if err := db.Raw("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')").Scan(&geo).Error; err != nil {
+		t.Fatal(err)
+	}
+	if geo {
+		if err := db.Exec("ALTER TABLE locations ADD COLUMN location_point geography(Point,4326)").Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Exec("INSERT INTO locations (id, contentable_id, contentable_type, location_point) VALUES (?, ?, 'user', ST_SetSRID(ST_MakePoint(29, 41), 4326)::geography)", uuid.New(), peer.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertReaction := func(want string) {
+		t.Helper()
+		people, err := repo.SearchPublicUsers(filters)
+		if err != nil || len(people) != 1 || people[0].ViewerReaction != want {
+			t.Fatalf("search reaction %q: %+v, %v", want, people, err)
+		}
+		if !geo {
+			return
+		}
+		for _, located := range []bool{false, true} {
+			f := filters
+			if located {
+				lat, lng := 41.1, 29.1
+				f.Latitude, f.Longitude = &lat, &lng
+			}
+			users, distance, err := repo.FetchNearbyUsers(f)
+			if err != nil || len(users) != 1 || users[0].ViewerReaction != want || (distance != nil) != located {
+				t.Fatalf("nearby reaction %q, located=%v: %+v, %v", want, located, users, err)
+			}
+		}
+	}
+	like, _ := domainuser.NewToggleReactionState(true)
+	dislike, _ := domainuser.NewToggleReactionState(false)
+	if _, err := engagements.ApplyReciprocalUserInteraction(ctx, peer.ID, viewer.ID, like); err != nil {
+		t.Fatal(err)
+	}
+	assertReaction("")
+	for _, step := range []struct {
+		intent domainuser.InteractionStateIntent
+		want   string
+	}{{like, "like"}, {dislike, "dislike"}, {dislike, ""}, {like, "like"}, {like, ""}} {
+		if _, err := engagements.ApplyReciprocalUserInteraction(ctx, viewer.ID, peer.ID, step.intent); err != nil {
+			t.Fatal(err)
+		}
+		assertReaction(step.want)
 	}
 }

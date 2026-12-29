@@ -76,27 +76,21 @@ func enqueueMatchNotifications(tx *gorm.DB, first, second uuid.UUID) error {
 	return nil
 }
 
-func enqueueFollowNotifications(tx *gorm.DB, actor, target uuid.UUID, enabled bool) error {
+func enqueueFollowNotification(tx *gorm.DB, actor, target uuid.UUID, enabled bool) error {
 	var users []models.User
-	if err := tx.Select("id", "public_id", "user_name").Where("id IN ?", []uuid.UUID{actor, target}).Find(&users).Error; err != nil {
+	if err := tx.Select("id", "public_id", "user_name", "default_language").Where("id IN ?", []uuid.UUID{actor, target}).Find(&users).Error; err != nil {
 		return err
 	}
 	if len(users) != 2 {
 		return constants.ErrFollowNotificationParticipantsMissing
 	}
-	byID := map[uuid.UUID]models.User{users[0].ID: users[0], users[1].ID: users[1]}
-	kind, title, action := notifications.NotificationTypeFollow, "New follower", " followed "
-	if !enabled {
-		kind, title, action = notifications.NotificationTypeUnFollow, "Follow removed", " unfollowed "
+	sender, receiver := users[0], users[1]
+	if sender.ID != actor {
+		sender, receiver = receiver, sender
 	}
-	body := "@" + byID[actor].UserName + action + "@" + byID[target].UserName + "."
-	for _, pair := range [][2]uuid.UUID{{actor, target}, {target, actor}} {
-		payload := notifications.NotificationPayload{Data: map[string]string{"user_id": strconv.FormatInt(byID[pair[0]].PublicID, 10)}}
-		if _, err := persistQueuedNotification(tx, pair[0], pair[1], kind, title, body, payload); err != nil {
-			return err
-		}
-	}
-	return nil
+	kind, payload := notifications.FollowPayload(sender, receiver.DefaultLanguage, enabled)
+	_, err := persistQueuedNotification(tx, actor, target, kind, payload.Title, payload.Body, payload)
+	return err
 }
 
 // ProcessNextNotification leases a job without holding a DB transaction during

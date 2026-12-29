@@ -448,11 +448,13 @@ func (r *fakeEngagementRepository) GetEngagements(ctx context.Context, contentab
 
 type fakeNotificationRepository struct {
 	ports.NotificationRepository
-	sent []string
+	sent       []string
+	recipients []int64
 }
 
 func (r *fakeNotificationRepository) SendNotificationToUser(ctx context.Context, sender models.User, receiver models.User, notificationType string, notificationTitle string, notificationMessage string, payload notifications.NotificationPayload) error {
 	r.sent = append(r.sent, notificationType)
+	r.recipients = append(r.recipients, receiver.PublicID)
 	return nil
 }
 
