@@ -6,6 +6,8 @@ CoolVibes Core; sosyal ağ, tanışma ve topluluk deneyimlerinin Go ile gelişti
 
 Bu README mevcut kodun sunduğu özellikleri ve yerel/Docker kurulumunu anlatır. İstek alanları ve action sözleşmeleri için çalışan sunucunun [Swagger arayüzünü](http://localhost:3001/swagger) kullanabilirsiniz.
 
+[Katılım ve Premium ödeme raporunu çalıştırma](cmd/growth-report/README.md)
+
 ## İçindekiler
 
 - [Ürün özellikleri](#ürün-özellikleri)
