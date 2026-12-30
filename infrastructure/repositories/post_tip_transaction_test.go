@@ -24,6 +24,9 @@ import (
 func TestTipMovesBalancesAndRecordsEngagementAtomicallyIntegration(t *testing.T) {
 	db, postRepo, payer, payee, target, aggregate := prepareTipIntegration(t, datatypes.JSON([]byte("{}")))
 
+	if err := db.Model(&models.User{}).Where("id=?", payer.ID).UpdateColumn("withdrawable_balance", "9").Error; err != nil {
+		t.Fatal(err)
+	}
 	key := mustTipIdempotencyKey(t, "tip-success-request")
 	balance, err := postRepo.Tip(context.Background(), target.PublicID, &payer, decimal.RequireFromString("2.25"), key)
 	if err != nil {
@@ -35,6 +38,13 @@ func TestTipMovesBalancesAndRecordsEngagementAtomicallyIntegration(t *testing.T)
 
 	assertStoredBalance(t, db, payer.ID, "7.75")
 	assertStoredBalance(t, db, payee.ID, "6.25")
+	var sender, recipient models.User
+	if err := db.First(&sender, "id=?", payer.ID).Error; err != nil || sender.WithdrawableBalance.String() != "7.75" {
+		t.Fatal("cash portion of tip", err)
+	}
+	if err := db.First(&recipient, "id=?", payee.ID).Error; err != nil || !recipient.WithdrawableBalance.IsZero() {
+		t.Fatal("noncash tip converted to cash", err)
+	}
 
 	var detail models.EngagementDetail
 	if err := db.Where("engagement_id = ? AND kind = ?", aggregate.ID, models.EngagementKindTip).First(&detail).Error; err != nil {

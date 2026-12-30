@@ -19,12 +19,14 @@ import (
 )
 
 type App struct {
-	DB            *gorm.DB
-	Router        *routes.Router
-	MCPServer     *mcp.MCPServer
-	SnowFlakeNode *helpers.Node
-	AIRegistry    *ai.Registry
-	GEOIPDB       *maxminddb.Reader
+	WalletReconciler *repositories.WalletReconciler
+	PaymentService   *usecases.PaymentService
+	DB               *gorm.DB
+	Router           *routes.Router
+	MCPServer        *mcp.MCPServer
+	SnowFlakeNode    *helpers.Node
+	AIRegistry       *ai.Registry
+	GEOIPDB          *maxminddb.Reader
 
 	UserService            *usecases.UserService
 	NewsService            *usecases.NewsService

@@ -573,7 +573,7 @@ func (r *UserRepository) UpdateUser(u *models.User) error {
 	// A profile snapshot may predate a tip or reward. Only the money-moving
 	// transactions may write balance; never save a stale balance with a photo.
 	result := r.db.Model(&models.User{}).Where("id = ?", u.ID).
-		Select("*").Omit("id", "balance", "is_live", "broadcast_info", "user_role", "is_bot", "domain", clause.Associations).Updates(u)
+		Select("*").Omit("id", "balance", "withdrawable_balance", "is_live", "broadcast_info", "user_role", "is_bot", "domain", clause.Associations).Updates(u)
 	if result.Error != nil {
 		return result.Error
 	}

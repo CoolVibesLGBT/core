@@ -784,6 +784,13 @@ func (socketService *SocketService) PublishPrivatePhotoEvent(
 	return nil
 }
 
+// PublishWalletChange invalidates the private wallet without financial data.
+func (socketService *SocketService) PublishWalletChange(recipient int64) {
+	if server := currentSocketServer(); server != nil && recipient > 0 {
+		server.BroadcastToRoom("/", authenticatedUserRoom(recipient), "wallet.changed", map[string]string{"type": "wallet"})
+	}
+}
+
 // PublishInboxChange only signals a refresh. The authenticated inbox API supplies the content.
 func (socketService *SocketService) PublishInboxChange(recipient int64, kind string) {
 	if server := currentSocketServer(); server != nil && recipient > 0 {

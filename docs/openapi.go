@@ -101,6 +101,11 @@ func OpenAPISpec() map[string]any {
 		"/webhook/gateway/stripe/snapshot": map[string]any{
 			"post": operation("Webhooks", "Stripe snapshot webhook", "Requires Stripe-Signature and the snapshot destination secret. Refreshes current subscription state.", nil, jsonBody("StripeSnapshotWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
 		},
+		"/webhook/gateway/kewl": map[string]any{
+			"post": operation("Webhooks", "Crypto payment gateway webhook", "Requires a fresh X-Gateway-Signature made with KEWL_WEBHOOK_SECRET. Records each event once, credits matched final deposits and reconciles bound payouts including confirmed reversals.",
+				[]Param{headerParam("X-Gateway-Timestamp", "Unix seconds, part of the signed content.", true), headerParam("X-Gateway-Signature", "sha256= followed by the hex HMAC-SHA256 of timestamp and raw body.", true)},
+				jsonBody("GatewayWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
+		},
 		"/sitemap.xml":            sitemapOperation("Sitemap index"),
 		"/sitemap-posts.xml":      sitemapOperation("Post sitemap"),
 		"/sitemap-news.xml":       sitemapOperation("News sitemap"),

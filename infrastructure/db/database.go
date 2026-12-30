@@ -799,6 +799,9 @@ func Migrate(db *gorm.DB) error {
 		&models.VapidKey{},
 		&payment.PaymentMethod{},
 		&payment.PremiumAccount{},
+		&payment.GatewayEvent{},
+		&payment.GatewayDestination{}, &payment.GatewayCredit{}, &payment.GatewayWithdrawal{},
+		&payment.WalletFactor{}, &payment.WalletAlert{}, &payment.WalletAddress{}, &payment.WalletReconciliation{},
 		&models.ReportKind{},
 		&models.Report{},
 		&notifications.Notification{},
@@ -840,6 +843,11 @@ func Migrate(db *gorm.DB) error {
 		&chat.ChatParticipant{},
 	)
 	if err != nil {
+		return err
+	}
+	// A hold created before wallet authorization was introduced has no 2FA
+	// evidence. Never send it on startup. Signed receipts can still resolve it.
+	if err := db.Exec("UPDATE gateway_withdrawals SET status='review', next_check_at=NULL WHERE NOT cash_reserved AND payout_id IS NULL AND return_id IS NULL AND next_check_at IS NOT NULL").Error; err != nil {
 		return err
 	}
 	if err := EnsureMediaVisibilityConstraint(db); err != nil {

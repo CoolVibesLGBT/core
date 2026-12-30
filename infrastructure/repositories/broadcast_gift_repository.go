@@ -259,7 +259,11 @@ func (r *BroadcastGiftRepository) SendBroadcastGift(ctx context.Context, payerID
 			id      uuid.UUID
 			balance decimal.Decimal
 		}{{payer.ID, from}, {payee.ID, to}} {
-			result := tx.Model(&models.User{}).Where("id = ?", update.id).Update("balance", update.balance)
+			changes := map[string]any{"balance": update.balance}
+			if update.id == payer.ID {
+				changes["withdrawable_balance"] = gorm.Expr("LEAST(withdrawable_balance, ?)", update.balance)
+			}
+			result := tx.Model(&models.User{}).Where("id = ?", update.id).Updates(changes)
 			if result.Error != nil {
 				return result.Error
 			}

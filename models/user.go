@@ -76,6 +76,7 @@ type User struct {
 	Website               string                 `gorm:"type:text" json:"website,omitempty"`
 	Bio                   *utils.LocalizedString `gorm:"type:jsonb" json:"bio,omitempty"`
 	DateOfBirth           *time.Time             `json:"-"`
+	WithdrawableBalance   decimal.Decimal        `gorm:"type:numeric(38,18);not null;default:0;check:wallet_cash_bounds,withdrawable_balance >= 0 AND withdrawable_balance <= COALESCE(balance,0)" json:"-"`
 	Balance               decimal.Decimal        `gorm:"type:numeric(38,18);default:0" json:"balance"`
 	PrivacyLevel          constants.PrivacyLevel `gorm:"type:varchar(20);default:'public'" json:"privacy_level"`
 	PreferencesFlags      string                 `gorm:"column:preferences_flags" json:"preferences_flags"`

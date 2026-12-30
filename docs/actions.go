@@ -161,10 +161,22 @@ func baseActionDocuments() []ActionDoc {
 			Params:      []Param{enumParam("plan", "Billing cycle or management portal.", true, "monthly", "yearly", "portal")},
 		},
 		{
+			Action: constants.CMD_USER_DEPOSIT, Tag: "Users", Summary: "Create a wallet checkout or get my deposit address", Description: "Authenticated POST only. Returns url and expires_at for checkout or address and chain for a static wallet. Only signed settlements credit balances.", Auth: AuthRequired,
+			Params: []Param{enumParam("method", "Deposit method", true, "address", "checkout"), stringParam("amount", "Positive checkout amount with up to two decimal places", false), stringParam("idempotency_key", "Per-checkout UUID, reused on retry", false)},
+		},
+		{
+			Action: constants.CMD_WALLET_SECURITY, Tag: "Users", Summary: "Set up and authorize wallet withdrawals", Description: "Authenticated POST form only. Status returns state, daily_limit, remaining and delay_hours. Enroll returns a private authenticator URI. Activate and register each consume a fresh code. Prepare returns new_address, waiting with until, or a single-use challenge valid for three minutes. Registration never sends money.", Auth: AuthRequired,
+			Params: []Param{enumParam("operation", "Wallet step", true, "status", "enroll", "activate", "prepare", "register"), stringParam("password", "Current password for enrollment", false), stringParam("otp", "New six-digit app code for activation or address registration", false), stringParam("address", "Destination for register or prepare", false), stringParam("amount", "Exact asset amount for register or prepare", false), stringParam("quote", "Current withdrawal quote", false), stringParam("idempotency_key", "Per-withdrawal UUID for register or prepare", false)},
+		},
+		{
+			Action: constants.CMD_USER_WITHDRAW, Tag: "Users", Summary: "Request a wallet withdrawal", Description: "Authenticated POST form only. New holds require the matching challenge and a fresh OTP. Replay the original address, amount, quote and key without proof to retrieve an existing hold. Returns id, status and reserved amount. WALLET_GUARD indicates a failed check.", Auth: AuthRequired,
+			Params: []Param{stringParam("address", "Recipient on the configured network", true), stringParam("amount", "Exact asset amount as a decimal string", true), stringParam("idempotency_key", "Per-withdrawal UUID, reused on retry", true), stringParam("quote", "Current withdrawals.quote from user.transactions", true), stringParam("challenge", "One-use challenge from user.wallet_security for new reservations", false), stringParam("otp", "Fresh six-digit authenticator code for new reservations", false)},
+		},
+		{
 			Action:      constants.CMD_USER_TRANSACTIONS,
 			Tag:         "Users",
-			Summary:     "Read my balance and settled transactions",
-			Description: "Returns balance, transactions and cursor.next. Amounts are decimal strings. Only settled tips, broadcast gifts and approved referral credits are included.",
+			Summary:     "Read my available balance and transaction history",
+			Description: "Returns balance, withdrawable, promotional, transactions and cursor.next. Only withdrawable can fund a withdrawal. Amounts are decimal strings. Includes settled tips, broadcast gifts, approved referral credits and deposits. Withdrawal holds have a status, and releases appear as withdrawal_return. deposits and withdrawals contain available gateway terms or null.",
 			Auth:        AuthRequired,
 			Params: []Param{
 				stringParam("cursor", "Opaque cursor.next token.", false),

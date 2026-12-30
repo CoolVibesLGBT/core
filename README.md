@@ -87,7 +87,7 @@ Bu README mevcut kodun sunduğu özellikleri ve yerel/Docker kurulumunu anlatır
 - Hediye transferinde bakiyeler, makbuz, sayaçlar ve kalıcı bildirim aynı transaction içinde kaydedilir. Yerel hediye oturumu harici sağlayıcı yayını veya harici platform kredisi oluşturmaz; içe aktarılan bot hesapları yerel hediye alamaz.
 - Kayıt sırasında davet kodu, bekleyen ödüller, kullanıcının ödül listesi ve yönetici inceleme kuyruğu.
 - Davet ödülü bağımsız admin/super_admin doğrulaması ve onayından sonra harcanabilir olur. Normal moderatör para ödülü onaylayamaz; aynı doğrulama referansı birden fazla hesabı ödüllendiremez.
-- Premium web aboneliği için Stripe Checkout ve müşteri portalı desteği bulunur. Cüzdana para yatırma ve cüzdandan para çekme kapalıdır.
+- Premium web aboneliği için Stripe Checkout ve müşteri portalı desteği bulunur. Kewl üzerinden para yatırma ayrıca yapılandırılır. Kewl ile para çekme ayrı bir sunucu ayarıyla etkinleştirilir.
 
 ### Premium web aboneliğini yapılandırma
 
@@ -102,6 +102,49 @@ Varsayılan değer `STRIPE_MODE=off` olur. Bu durumda ödeme bağlantısı ve we
 `user.premium_link` yalnızca oturum sahibine aittir. `plan` alanı `monthly`, `yearly` veya `portal` olabilir. Bağlantıları günlüklere kaydetmeyin. Yeniden deneme açık oturumu kullanır. Plan değişikliğinde önce açık ödeme sayfası kapatılır. Uygulama dönüşlerinde ve imzalı olaylarda sunucu Stripe üzerinden güncel abonelikleri okur. Yalnızca tanımlı fiyatlardaki `active` ve `trialing` durumları erişim verir. Gecikmiş olaylar önceki durumu geri yüklemez. Sağlayıcı hatası yerel üyeliği silmez.
 
 Hesap silinirken varsa açık ödeme sayfası kapatılır ve web aboneliğinin [dönem sonunda yenilenmemesi](https://docs.stripe.com/billing/subscriptions/cancel) sağlanır. Sağlayıcı doğrulaması başarısız olursa hesap silinmez. Sağlayıcı işlemi ile veritabanı güncellemesi farklı sistemlerdedir. Veritabanı hatasında yenileme durmuş olsa bile hesap kalabilir. Tekrar denemeden önce üyelik durumunu kontrol edin.
+
+### Kripto ödeme bildirimleri
+
+`POST /webhook/gateway/kewl`, Kewl ödeme geçidinin bildirimlerini alır. `KEWL_WEBHOOK_SECRET` için geçit panelindeki alan adının webhook sırrını kullanın. Değer boşsa istekler HTTP 503 döndürür. Yeni sürümü başlatmadan önce `go run . -migrate` ile cüzdan tablolarını oluşturun ve geçit panelinde webhook adresini `https://api.coolvibes.gay/webhook/gateway/kewl` yapın. Web alan adı yalnızca arayüzü sunduğu için bildirim kabul etmez.
+
+İmza, zaman damgası ve ham gövde üzerinden doğrulanır. Beş dakikadan eski istekler reddedilir. Her olay `gateway_events` tablosuna bir kez kaydedilir ve tekrar teslimlerde yeni satır oluşmaz. Yalnızca kayıtlı cüzdanla eşleşen kesinleşmiş işlemler bakiyeyi artırır. Premium üyeliği ayrı yönetilir.
+
+### Kewl ile cüzdana para yatırma
+
+1. Ayrı bir test alanında başlayın. Core sunucusuna `KEWL_BASE_URL` (yalnız HTTPS kaynağı), `KEWL_API_KEY`, `KEWL_API_SECRET`, `KEWL_DOMAIN_ID`, `KEWL_MERCHANT_ID` ve aynı alanın `KEWL_WEBHOOK_SECRET` değerlerini girin. Webhook teslimini etkinleştirin. Bağlantı oluşturmak için `payment:create`, sabit adres için `wallet:create` gerekir. Kimlik bilgilerini web uygulamasına koymayın.
+2. `KEWL_WEB_ORIGIN` dönüşte `/wallet` sayfasını açar. `KEWL_CURRENCY` ödeme bağlantısının fiyat birimidir. `KEWL_UNITS_PER_CURRENCY` bu birim başına verilen tam sayı LGBT miktarıdır. Otomatik piyasa kuru kullanılmaz.
+3. Sabit adres için Gateway kaydındaki `KEWL_ASSET`, `KEWL_CHAIN_ID`, `KEWL_TOKEN`, `KEWL_DECIMALS` (0–18) ve varlık başına tam sayı LGBT miktarı olan `KEWL_UNITS_PER_ASSET` değerlerini doğrulayın. Yerel ağ parası için token alanı boş kalır. Varlık girilmezse sadece ödeme bağlantısı sunulur. Mevcut adresin oranı ve hassasiyeti değiştirilemez.
+4. Gateway hazırlık kontrolünü ve test ortamında teslimatı doğrulayın. `KEWL_DEPOSITS_ENABLED=true` ile yeni adres ve ödeme bağlantısı oluşturmayı açın. Ayar kapatıldığında önceden verilen adres ve siparişlerin imzalı bildirimleri işlenmeye devam eder. Webhook sırrını silmeyin.
+5. `user.transactions` yanıtındaki `deposits` etkin seçenekleri bildirir. Oturum açan kullanıcı `user.deposit` için POST ile `method=address` veya `method=checkout`, pozitif `amount` (en fazla iki ondalık) ve isteğe özel UUID `idempotency_key` gönderir. Zaman aşımında aynı anahtarı kullanın. Ödeme bağlantısı tek sipariş içindir. Bağlantı veya adres ancak kullanıcı ile eşleştirme kaydedilince döner.
+
+Kesinleşen sabit adres transferleri ve tutarı tam eşleşen ödenmiş siparişler `gateway_credits` tablosuna yazılır. Olay, hareket ve bakiye aynı veritabanı işleminde kaydedilir. İşlem tamamlanınca `wallet.changed` yalnızca hesap sahibinin bağlantılarına gönderilir. Geçidin ağı taraması ve onayları beklemesi zaman alabilir. Eksik, fazla, iptal edilmiş, eşleşmeyen veya zincir yeniden düzenlemesine konu olan işlemleri geçitle karşılaştırın. Otomatik iade veya ters kayıt yapılmaz.
+
+### Kewl ile para çekme
+
+- Core üzerinde `go run . -migrate` komutunu çalıştırın. `gateway_withdrawals` tablosu ayrılan tutarı, ilk talebin koşullarını, Gateway kimliğini ve varsa iadeyi saklar. Kewl API anahtarında `payout:create` ve `read` izinleri, yönetici onayı ve imzalı bildirimler gerekir.
+- Yukarıdaki sunucu kimlik bilgilerini ve aynı varlığın `KEWL_ASSET`, `KEWL_CHAIN_ID`, `KEWL_TOKEN`, `KEWL_DECIMALS`, `KEWL_UNITS_PER_ASSET` değerlerini doğrulayın. Ağın yerel varlığı dışında sözleşme adresini girin. Bir varlığın bedeli, sunucuda o varlık için ayarlanmış tam sayı LGBT miktarıdır. Kur değişirse eski onay ekranından işlem yapılamaz. Yalnızca doğrulanmış yatırımların harcanmamış bölümü çekilebilir.
+- Sunucu sır yöneticisinde bağımsız, rastgele 32 baytlık bir anahtarı standart Base64 biçiminde `KEWL_TOTP_KEY` olarak saklayın. Tüm Core örneklerinde aynı kalıcı anahtarı kullanın. Anahtar kaybı mevcut doğrulayıcıları kullanılamaz hale getirir. Anahtar değişimi saklanan sırların yeniden şifrelenmesini gerektirir. Kayıp doğrulayıcı için otomatik sıfırlama yoktur.
+- `KEWL_DAILY_LIMIT` her hesap için son 24 saatte ayrılabilecek toplam LGBT miktarıdır. Pozitif bir ondalık değer zorunludur. İade edilmiş talepler de 24 saat dolana kadar limite dahildir. `KEWL_ADDRESS_DELAY_HOURS` varsayılan 24 saattir ve 1–720 arası tam sayı kabul eder. Yeni ayar mevcut kayıtların bekleme süresini değiştirmez.
+- Önce ayrı test alanında `KEWL_WITHDRAWALS_ENABLED=true` kullanın. Para yatırma ayrı etkinleştirilir. `user.transactions` içindeki `balance`, `withdrawable` ve `promotional` ondalık metindir. Geçişten önceki bakiyeler korunur ve başlangıçta yalnız uygulama içinde kullanılabilir. Kaynağı doğrulanmayan tutarları otomatik çekilebilir bakiyeye taşımayın. Bahşiş ve hediyelerde önce promosyon harcanır. Alınan bahşişler, hediyeler ve ödüller çekilebilir bakiyeye eklenmez.
+- Oturumlu POST formuyla `user.wallet_security` çağırın. `operation=status` durum ve limiti bildirir. `enroll` mevcut `password` ile on dakikalık kurulum bağlantısı verir. `activate` için uygulamadaki yeni `otp` kodu gerekir. Kurulum bağlantısını, parolayı ve kodları günlük veya analitik sistemlerine göndermeyin.
+- `prepare` için `address`, varlık biriminde ondalık metin `amount`, `withdrawals.quote` ve talebe özel UUID `idempotency_key` gönderin. `new_address` dönerse aynı alanlar ve yeni bir kodla `register` çağırın. Bu işlem para göndermez. `until` geçince yeniden `prepare` çağırın. Üç dakikalık `challenge` oturum ve işlem ayrıntılarına bağlıdır. `user.withdraw` için aynı alanlar, bu onay kimliği ve yeni `otp` gerekir. Yanıt kaybolursa eski kodu göndermeden aynı dört alanla mevcut kaydı okuyabilirsiniz. Yeni kayıt için onay zorunludur.
+- Core önce harcanabilir bakiyeyi azaltır ve talebi kaydeder. Sonra imzalı `POST /api/v1/payout/create` çağrısını yapar. `pending` yönetici onayı bekler. `processing` sonucun beklendiğini, `finalized` zincirde tamamlandığını gösterir. Son onayda bakiye ikinci defa düşmez. Kesin ret veya kesinleşmiş başarısızlıkta tek bir `withdrawal_return` hareketi oluşur. Bakiye ve durum değişiklikleri `wallet.changed` sinyaliyle iletilir.
+- `payout.requested.v1`, `payout.broadcast.v1`, `payout.finalized.v1`, `payout.rejected.v1` ve `payout.failed.v1` olaylarını aynı Kewl webhook adresine gönderin. Gateway kimliği varsa Core eksik bildirimler için `GET /api/v1/payout/info` çağırır. Yanıt kaybında kimliği henüz bilinmeyen talep aynı anahtarla en fazla üç kez gönderilir. Sonuç hâlâ belirsizse `review` durumunda tutar ayrılmış kalır. Gateway panelindeki `cv-payout-<yerel işlem UUID>` anahtarıyla karşılaştırın ve ilgili imzalı bildirimi yeniden teslim edin. Gönderimi belirsiz bir talep için yeni anahtar üretmeyin. Çekimleri kapatınca arka plan sorguları durur ve mevcut imzalı bildirimler işlenmeye devam eder.
+
+### Gateway çekim politikası ve mutabakat
+
+Acil durdurma ve yeniden açma Gateway yönetiminden yapılır. Core tarafında `KEWL_WITHDRAWALS_ENABLED=true` ve geçerli yapılandırma yeterlidir. Geçişten sonra ayrıca açma komutu gerekmez. Gateway ilk gönderimi kesin olarak reddederse Core ayrılan tutarı bir kez iade eder. Yanıt belirsizse tutar mutabakat tamamlanana kadar ayrılmış kalır. Gateway politikası değişse de bildirimler ve durum sorguları çalışmaya devam eder. Önceki sürümden kalan ve onayı doğrulanamayan kayıtlar kendiliğinden gönderilmez.
+
+Aşağıdaki salt okunur komutlar, `DATABASE_URL` ile seçilen Core veritabanındaki son mutabakatı ve uyarıları gösterir.
+
+```sh
+go run ./cmd/wallet-control status
+go run ./cmd/wallet-control alerts
+```
+
+Mutabakat başlangıçta ve yaklaşık beş dakikada bir çalışır. Geçmiş okumaları için etkin özelliklere göre `payment/history`, `webhook/deliveries`, `payment/info`, `payout/history` ve `payout/info` erişimi gerekir. Etkin Kewl istemcisi imzalı bağlantı ödemesini kaydetmeden önce siparişi sunucudan da doğrular. Çekimler işlem anahtarı, tutar, ağ, varlık, hedef ve durumla eşleştirilir. Kesin sonuçlar tek kez işlenir. Yatırma kayıtları imzalı teslimatlar ve yerel hareketlerle karşılaştırılır. Eksik bildirimler için imzalı yeniden teslimat isteyin. Eksik veya çelişkili kanıtla yeni para yazılmaz. Eksik sayfa veya süre aşımı başarılı kontrol sayılmaz.
+
+`status` çıktısında son kontrol zamanını, `complete` ve `findings` değerlerini izleyin. `alerts` en son 50 kaydı gösterir. `wallet_alerts` tablosu ve `wallet_alert` sunucu günlükleri yeni adres, doğrulama kilidi, 24 saatlik limit aşımı, limitin en az %80'inin kullanılması, dördüncü ve sonraki çekimler ile tutarsızlıkları bildirir. Beş başarısız doğrulama 15 dakikalık kilit uygular. Aynı uyarılar 15 dakikalık pencerede birleştirilir. Harici bildirim alıcısı varsayılmaz.
 
 ### AI ve entegrasyonlar
 

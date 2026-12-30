@@ -7,9 +7,10 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// WalletEntry is the account holder's side of a settled balance movement.
+// WalletEntry is an account holder's movement, including reserved withdrawals.
 // Decimal amounts are sent as strings. No peer, replay keys or payment data.
 type WalletEntry struct {
+	Status    string          `json:"status,omitempty"`
 	ID        uuid.UUID       `json:"id"`
 	Kind      string          `json:"kind"`
 	Incoming  bool            `json:"incoming"`
@@ -18,7 +19,8 @@ type WalletEntry struct {
 }
 
 type WalletPage struct {
-	Balance decimal.Decimal
-	Entries []WalletEntry
-	Next    *MatchListCursor
+	Withdrawable decimal.Decimal
+	Balance      decimal.Decimal
+	Entries      []WalletEntry
+	Next         *MatchListCursor
 }

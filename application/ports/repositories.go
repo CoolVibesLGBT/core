@@ -189,8 +189,6 @@ type ChatRepository interface {
 
 type PaymentRepository interface {
 	PremiumStore
-	Deposit(authUser models.User) error
-	Withdraw(authUser models.User) error
 	Transactions(ctx context.Context, userID uuid.UUID, cursor *types.MatchListCursor, limit int) (types.WalletPage, error)
 }
 

@@ -57,6 +57,9 @@ func assertGiftRecords(t *testing.T, db *gorm.DB, want int64) {
 func TestBroadcastGiftTransfersAndReplaysAfterClosureIntegration(t *testing.T) {
 	db, repo, payer, owner, session := prepareBroadcastGift(t)
 	ctx := context.Background()
+	if err := db.Model(&models.User{}).Where("id=?", payer.ID).UpdateColumn("withdrawable_balance", "6").Error; err != nil {
+		t.Fatal(err)
+	}
 	key := mustTipIdempotencyKey(t, "local-gift-request")
 	first, err := repo.SendBroadcastGift(ctx, payer.ID, session.ID, decimal.RequireFromString("2.25"), key)
 	if err != nil {
@@ -74,6 +77,13 @@ func TestBroadcastGiftTransfersAndReplaysAfterClosureIntegration(t *testing.T) {
 	}
 	assertStoredBalance(t, db, payer.ID, "7.75")
 	assertStoredBalance(t, db, owner.ID, "6.25")
+	var sender, recipient models.User
+	if err := db.First(&sender, "id=?", payer.ID).Error; err != nil || sender.WithdrawableBalance.String() != "6" {
+		t.Fatal("gift did not spend promotional funds first", err)
+	}
+	if err := db.First(&recipient, "id=?", owner.ID).Error; err != nil || !recipient.WithdrawableBalance.IsZero() {
+		t.Fatal("noncash gift converted to cash", err)
+	}
 	assertGiftRecords(t, db, 1)
 	var aggregate models.Engagement
 	if err := db.Where("contentable_id = ? AND contentable_type = ?", owner.ID, models.EngagementContentableTypeUser).Take(&aggregate).Error; err != nil {

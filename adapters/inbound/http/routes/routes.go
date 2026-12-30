@@ -55,6 +55,7 @@ type Dependencies struct {
 	ChatService           *usecases.ChatService
 	NotificationService   *usecases.NotificationsService
 	PaymentService        *usecases.PaymentService
+	GatewayEventService   *usecases.GatewayEventService
 	SystemService         *usecases.SystemService
 	ModerationService     *usecases.ModerationService
 	BroadcastService      *usecases.BroadcastService
@@ -154,6 +155,9 @@ func NewRouter(deps Dependencies) *Router {
 	r.action.Register(constants.CMD_SEARCH_TRENDS, handlers.HandleGetTrends(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 
 	r.action.Register(constants.CMD_AUTH_USER_INFO, handlers.HandleUserInfo(userService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_WALLET_SECURITY, handlers.HandleWalletSecurity(paymentService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_USER_WITHDRAW, handlers.HandleWithdrawal(paymentService), middleware.AuthMiddleware(sessionService))
+	r.action.Register(constants.CMD_USER_DEPOSIT, handlers.HandleDeposit(paymentService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_USER_TRANSACTIONS, handlers.HandleWalletTransactions(paymentService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_PREMIUM_STATUS, handlers.HandlePremiumStatus(paymentService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_PREMIUM_LINK, handlers.HandlePremiumLink(paymentService), middleware.AuthMiddleware(sessionService))
@@ -328,6 +332,7 @@ func NewRouter(deps Dependencies) *Router {
 
 	r.fiber.Post("/webhook/gateway/stripe/thin", handlers.HandleStripeThin(paymentService))
 	r.fiber.Post("/webhook/gateway/stripe/snapshot", handlers.HandleStripeSnapshot(paymentService))
+	r.fiber.Post("/webhook/gateway/kewl", handlers.HandleGatewayEvent(deps.GatewayEventService))
 	r.fiber.All("/signin-oidc", r.handlePacket)
 	r.fiber.All("/signout-callback-oidc", r.handlePacket)
 

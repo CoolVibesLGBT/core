@@ -5,16 +5,19 @@ import (
 	"core/application/ports"
 	"core/application/types"
 	"core/constants"
-	"core/models"
 	"github.com/google/uuid"
 )
 
 type PaymentService struct {
-	paymentRepo ports.PaymentRepository
-	gateway     ports.PremiumGateway
-	mediaRepo   ports.MediaRepository
-	userRepo    ports.UserRepository
-	postRepo    ports.PostRepository
+	payouts      PayoutProvider
+	withdrawals  WithdrawalStore
+	deposits     DepositProvider
+	destinations DepositStore
+	paymentRepo  ports.PaymentRepository
+	gateway      ports.PremiumGateway
+	mediaRepo    ports.MediaRepository
+	userRepo     ports.UserRepository
+	postRepo     ports.PostRepository
 }
 
 func NewPaymentService(
@@ -23,14 +26,6 @@ func NewPaymentService(
 	postRepo ports.PostRepository,
 	mediaRepo ports.MediaRepository) *PaymentService {
 	return &PaymentService{paymentRepo: paymentRepo, postRepo: postRepo, mediaRepo: mediaRepo, userRepo: userRepo}
-}
-
-func (s *PaymentService) Deposit(author models.User) error {
-	return s.paymentRepo.Deposit(author)
-}
-
-func (s *PaymentService) Withdraw(author models.User) error {
-	return s.paymentRepo.Withdraw(author)
 }
 
 func (s *PaymentService) Transactions(ctx context.Context, userID uuid.UUID, cursor *types.MatchListCursor, limit int) (types.WalletPage, error) {

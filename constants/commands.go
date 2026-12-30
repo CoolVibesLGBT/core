@@ -143,6 +143,7 @@ const (
 
 	CMD_USER_DEPOSIT      = "user.deposit"
 	CMD_USER_WITHDRAW     = "user.withdraw"
+	CMD_WALLET_SECURITY   = "user.wallet_security"
 	CMD_USER_TRANSACTIONS = "user.transactions"
 	CMD_PREMIUM_STATUS    = "user.premium_status"
 	CMD_PREMIUM_LINK      = "user.premium_link"

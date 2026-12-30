@@ -15,6 +15,8 @@ import (
 )
 
 type PaymentRepository struct {
+	guard            *WalletGuard
+	publishWallet    func(int64)
 	db               *gorm.DB
 	snowFlakeNode    *helpers.Node
 	mediaRepo        *MediaRepository
@@ -50,14 +52,6 @@ func (r *PaymentRepository) IBAN(authUser models.User) error {
 	return r.ProcessPayment(payment.PaymentKind_IBAN, authUser)
 }
 
-func (r *PaymentRepository) Deposit(authUser models.User) error {
-	return r.ProcessPayment(payment.PaymentKind_GOOGLEPAY, authUser)
-}
-
-func (r *PaymentRepository) Withdraw(authUser models.User) error {
-	return r.ProcessPayment(payment.PaymentKind_GOOGLEPAY, authUser)
-}
-
 func (r *PaymentRepository) Transactions(ctx context.Context, userID uuid.UUID, cursor *types.MatchListCursor, limit int) (types.WalletPage, error) {
 	if userID == uuid.Nil {
 		return types.WalletPage{}, constants.ErrUserUnauthorized
@@ -66,20 +60,29 @@ func (r *PaymentRepository) Transactions(ctx context.Context, userID uuid.UUID, 
 	page := types.WalletPage{Entries: make([]types.WalletEntry, 0, limit+1)}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var account models.User
-		if err := tx.Select("balance").Where("id = ?", userID).Take(&account).Error; err != nil {
+		if err := tx.Select("balance", "withdrawable_balance").Where("id = ?", userID).Take(&account).Error; err != nil {
 			return err
 		}
 		page.Balance = account.Balance
+		page.Withdrawable = account.WithdrawableBalance
 		// Only payment-backed engagements can appear here. A referral is
 		// created on approval and is a credit, never a debit to the invitee.
-		q := tx.Model(&models.EngagementDetail{}).
-			Select("id, kind, created_at, (engagee_id = ?) AS incoming, details->>'amount' AS amount", userID).
+		engagements := tx.Model(&models.EngagementDetail{}).
+			Select("id, kind::text AS kind, '' AS status, created_at, (engagee_id = ?) AS incoming, details->>'amount' AS amount", userID).
 			Where("dedupe_key IS NOT NULL AND details->>'amount' IS NOT NULL").
 			Where(`((kind = ? AND details->>'resulting_balance' IS NOT NULL)
                 OR (kind = ? AND dedupe_key LIKE 'broadcast-gift:%')
                 OR (kind = ? AND engagee_id = ?))`,
 				models.EngagementKindTip, models.EngagementKindGift, models.EngagementKindReferral, userID).
 			Where("(engager_id = ? OR engagee_id = ?)", userID, userID)
+		deposits := tx.Model(&payment.GatewayCredit{}).Select("id, 'deposit' AS kind, '' AS status, created_at, true AS incoming, amount::text AS amount").Where("user_id = ?", userID)
+		withdrawals := tx.Model(&payment.GatewayWithdrawal{}).
+			Select("id, 'withdrawal' AS kind, status, updated_at AS created_at, false AS incoming, amount::text AS amount").
+			Where("user_id = ?", userID)
+		returns := tx.Model(&payment.GatewayWithdrawal{}).
+			Select("return_id AS id, 'withdrawal_return' AS kind, '' AS status, returned_at AS created_at, true AS incoming, amount::text AS amount").
+			Where("user_id = ? AND returned_at IS NOT NULL", userID)
+		q := tx.Table("(? UNION ALL ? UNION ALL ? UNION ALL ?) AS movements", engagements, deposits, withdrawals, returns)
 		if cursor != nil {
 			if cursor.DetailID == uuid.Nil {
 				q = q.Where("created_at < ?", cursor.OccurredAt)

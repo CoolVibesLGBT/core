@@ -69,7 +69,7 @@ var repositoryMethodCoverage = map[string]string{
 		"Node", "NotifyPrivatePhotoAccessRequested", "NotifyPrivatePhotoAccessResponded", "SendNotificationToUser", "ProcessNextNotification", "SetInboxPublisher",
 	}, " "),
 	"PaymentRepository": strings.Join([]string{
-		"PremiumAccount", "PremiumOwner", "SavePremium", "Crypto", "DB", "Deposit", "GooglePay", "IBAN", "Node", "ProcessPayment", "Transactions", "Withdraw",
+		"PremiumAccount", "PremiumOwner", "SavePremium", "SaveGatewayEvent", "SaveDestination", "SetWalletPublisher", "Crypto", "DB", "GooglePay", "IBAN", "Node", "ProcessPayment", "Transactions", "ReserveWithdrawal", "RecordWithdrawal", "ClaimWithdrawal", "SetWalletGuard", "DispatchPayout", "WalletSecurity",
 	}, " "),
 	"PlaceRepository": strings.Join([]string{
 		"Create", "DB", "ExistsBySourceAndPlaceSourceID", "GetNearByPlaces", "GetPlaceByID", "GetPlacesCategories",

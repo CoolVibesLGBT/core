@@ -236,6 +236,12 @@ func serve(application *app.App) (retErr error) {
 		}
 	}
 
+	if application.WalletReconciler != nil {
+		go application.WalletReconciler.Run(serviceCtx)
+	}
+	if application.PaymentService != nil {
+		go application.PaymentService.ReconcileWithdrawals(serviceCtx)
+	}
 	mediaProcessor := mediaworker.StartProcessorContext(serviceCtx, application.MediaProcessorRepository, application.MediaProcessingObserver)
 	chatProcessor := chatworker.StartProcessorContext(serviceCtx, application.ChatService)
 	var notificationProcessor *notificationworker.Processor

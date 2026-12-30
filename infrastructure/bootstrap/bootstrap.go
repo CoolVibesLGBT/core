@@ -7,6 +7,7 @@ import (
 	"core/helpers"
 	"core/infrastructure/ai"
 	"core/infrastructure/auth"
+	"core/infrastructure/billing"
 	telegramService "core/infrastructure/bot/telegram"
 	infraBroadcast "core/infrastructure/broadcast"
 	"core/infrastructure/db"
@@ -120,6 +121,27 @@ func InitializeApp() (*App, error) {
 	)
 	paymentRepository := repositories.NewPaymentRepository(gormDB, node, mediaRepository, userRepository, notificationRepository)
 	paymentService := usecases.NewPaymentService(paymentRepository, userRepository, postRepository, mediaRepository).WithPremiumGateway(gateway)
+	paymentRepository.SetWalletPublisher(socketService.PublishWalletChange)
+	gatewayEvents := usecases.NewGatewayEventService(paymentRepository, os.Getenv("KEWL_WEBHOOK_SECRET"))
+	var reconciler *repositories.WalletReconciler
+	if deposits := billing.NewKewlFromEnv(); deposits != nil {
+		reconciler = &repositories.WalletReconciler{Store: paymentRepository, Source: deposits, Deposits: true}
+		paymentService.WithDeposits(deposits, paymentRepository)
+		gatewayEvents.WithCheckoutVerification(deposits.VerifyCheckout)
+	}
+	if payouts := billing.NewKewlPayoutFromEnv(); payouts != nil {
+		guard, guardErr := repositories.WalletGuardFromEnv()
+		if guardErr != nil {
+			return nil, guardErr
+		}
+		if reconciler == nil {
+			reconciler = &repositories.WalletReconciler{Store: paymentRepository, Source: payouts}
+		}
+		reconciler.Payouts = true
+		gatewayEvents.WithCheckoutVerification(payouts.VerifyCheckout)
+		paymentRepository.SetWalletGuard(guard)
+		paymentService.WithWithdrawals(payouts, paymentRepository)
+	}
 	sitemapRepository := repositories.NewSitemapRepository(gormDB)
 	sitemapService := usecases.NewSitemapService(sitemapRepository)
 	sessionService := usecases.NewSessionService(userRepository, tokenDecoder, socketService)
@@ -154,6 +176,7 @@ func InitializeApp() (*App, error) {
 		ChatService:           chatService,
 		NotificationService:   notificationsService,
 		PaymentService:        paymentService,
+		GatewayEventService:   gatewayEvents,
 		SystemService:         systemService,
 		ModerationService:     moderationService,
 		BroadcastService:      broadcastService,
@@ -169,6 +192,8 @@ func InitializeApp() (*App, error) {
 	})
 
 	application := &App{
+		WalletReconciler:         reconciler,
+		PaymentService:           paymentService,
 		DB:                       gormDB,
 		Router:                   router,
 		MCPServer:                mcpServer,

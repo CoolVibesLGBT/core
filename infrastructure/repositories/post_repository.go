@@ -2248,7 +2248,7 @@ func (r *PostRepository) Tip(ctx context.Context, postId int64, authUser *models
 		}
 		payerUpdate := tx.Model(&models.User{}).
 			Where("id = ?", payer.ID).
-			Update("balance", newPayerBalance)
+			Updates(map[string]any{"balance": newPayerBalance, "withdrawable_balance": gorm.Expr("LEAST(withdrawable_balance, ?)", newPayerBalance)})
 		if payerUpdate.Error != nil {
 			return payerUpdate.Error
 		}

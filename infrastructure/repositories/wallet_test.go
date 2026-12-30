@@ -4,6 +4,7 @@ import (
 	"context"
 	"core/application/types"
 	"core/models"
+	"core/models/payment"
 	"testing"
 	"time"
 
@@ -14,6 +15,9 @@ import (
 
 func TestWalletSettlementsIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
+	if err := db.AutoMigrate(&payment.GatewayCredit{}, &payment.GatewayWithdrawal{}); err != nil {
+		t.Fatal(err)
+	}
 	owner, peer := privatePhotoTestUsers(t, db)
 	const balance = "9876543210.012345678912345678"
 	if err := db.Model(&models.User{}).Where("id = ?", owner.ID).Update("balance", balance).Error; err != nil {
