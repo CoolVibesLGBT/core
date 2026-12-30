@@ -43,7 +43,7 @@ func TestPublicPostReaderContractReturnsPersistenceFreeProjection(t *testing.T) 
 
 	repo := &PostRepository{db: db}
 	var reader ports.PublicPostReader = repo
-	projected, err := reader.FindPublicPostByPublicID(item.PublicID)
+	projected, err := reader.FindPublicPostByPublicID(item.PublicID, nil)
 	if err != nil {
 		t.Fatalf("FindPublicPostByPublicID() error = %v", err)
 	}

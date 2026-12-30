@@ -350,7 +350,8 @@ func HandleSetUserPreferences(s *usecases.UserService) fiber.Handler {
 
 func HandleFetchStories(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}

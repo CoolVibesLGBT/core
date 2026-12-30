@@ -374,7 +374,15 @@ func (s *UserService) FetchPublicUserProfileByUsername(ctx context.Context, user
 func (s *UserService) FetchUserProfileForViewer(ctx context.Context, username string, viewer *models.User) (*types.PublicUserProfile, error) {
 	if viewer != nil && viewer.ID != uuid.Nil {
 		if reader, ok := s.userRepo.(ports.ViewerUserProfileReader); ok {
-			return reader.FetchUserProfileForViewer(ctx, username, viewer.ID)
+			profile, err := reader.FetchUserProfileForViewer(ctx, username, viewer.ID)
+			if err != nil || profile == nil || int64(profile.PublicID) == viewer.PublicID {
+				return profile, err
+			}
+			// The scoped reader only returns these profiles after verifying
+			// the relationship. Don't expose either member's full follow list.
+			profile.IsFollowedBy = profile.PrivacyLevel == string(constants.PrivacyMutualsOnly)
+			profile.IsFollowing = profile.IsFollowedBy || profile.PrivacyLevel == string(constants.PrivacyFollowersOnly)
+			return profile, nil
 		}
 	}
 	return s.FetchPublicUserProfileByUsername(ctx, username)

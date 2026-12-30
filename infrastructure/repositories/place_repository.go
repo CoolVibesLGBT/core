@@ -182,7 +182,7 @@ func (r *PlaceRepository) nearByPlaceRanksQuery(filters types.Filter, limit int)
 		Where("posts.deleted_at IS NULL").
 		Limit(limit)
 
-	query = applyNearByPlaceVisibility(query)
+	query = applyNearByPlaceVisibility(query, postViewer(filters))
 	query = applyNearByPlaceDomain(query, filters.Domain)
 	query = applyTaxonomyCategoryFilter(query, filters.Category)
 
@@ -264,7 +264,7 @@ func (r *PlaceRepository) nearByPlaceDetailsQuery(filters types.Filter) *gorm.DB
 	}
 
 	query := db.Model(&post.Post{})
-	query = applyNearByPlaceVisibility(query)
+	query = applyNearByPlaceVisibility(query, postViewer(filters))
 	query = applyNearByPlaceDomain(query, filters.Domain)
 	query = applyTaxonomyCategoryFilter(query, filters.Category)
 
@@ -286,11 +286,11 @@ func (r *PlaceRepository) nearByPlaceDetailsQuery(filters types.Filter) *gorm.DB
 		Preload("Attachments.File")
 }
 
-func applyNearByPlaceVisibility(query *gorm.DB) *gorm.DB {
+func applyNearByPlaceVisibility(query *gorm.DB, viewer uuid.UUID) *gorm.DB {
 	return query.
 		Where("posts.contentable_type = ?", string(post.PostKindPlace)).
 		Where("posts.published = TRUE").
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(viewer, "posts")).
 		Where("posts.parent_id IS NULL")
 }
 

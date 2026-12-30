@@ -788,6 +788,7 @@ func (r *UserRepository) sessionUserQuery(identity ports.SessionIdentity) *gorm.
 			users.default_language,
 			users.preferences_flags,
 			users.user_role AS role,
+			users.privacy_level,
 			users.is_bot,
 			users.balance,
 			(?) AS has_location

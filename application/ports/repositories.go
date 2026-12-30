@@ -83,6 +83,8 @@ type MediaAccessPrincipal struct {
 }
 
 type MediaAccessRepository interface {
+	UserProfileAccess
+	CanViewPostMedia(ctx context.Context, postID, viewer uuid.UUID) (bool, error)
 	FindMediaFileAccess(ctx context.Context, storagePrefix string) (MediaFileAccess, error)
 	FindMediaAccessPrincipal(ctx context.Context, publicID int64) (MediaAccessPrincipal, error)
 	IsActiveChatParticipant(ctx context.Context, chatID, userID uuid.UUID) (bool, error)

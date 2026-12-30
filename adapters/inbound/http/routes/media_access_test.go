@@ -17,11 +17,19 @@ import (
 	"github.com/google/uuid"
 )
 
+func (r *mediaFileAccessFake) CanViewUserProfile(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
+
 type mediaFileAccessFake struct {
 	access   ports.MediaFileAccess
 	ownerID  uuid.UUID
 	viewerID uuid.UUID
 	approved bool
+}
+
+func (r *mediaFileAccessFake) CanViewPostMedia(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 func (r *mediaFileAccessFake) FindMediaFileAccess(context.Context, string) (ports.MediaFileAccess, error) {

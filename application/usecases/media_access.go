@@ -45,10 +45,45 @@ func (s *MediaAccessService) Authorize(ctx context.Context, storagePrefix string
 		Audience:       stringValue(access.Audience),
 		ChatMedia:      mediaAccessIsChat(access),
 	}
+	// Even legacy public attachments follow the author's current privacy and
+	// block list. The same URL can become private between two requests.
+	profilePhoto := mediaAccessIsProfilePhoto(access)
+	if (policy.AttachedToPost && !policy.ChatMedia) || profilePhoto {
+		viewer := uuid.Nil
+		if userPublicID != nil {
+			principal, err := s.repository.FindMediaAccessPrincipal(ctx, *userPublicID)
+			if errors.Is(err, ports.ErrNotFound) {
+				return MediaAccessDecision{}, nil
+			}
+			if err != nil {
+				return MediaAccessDecision{}, err
+			}
+			if isMediaModerator(principal.Role) || mediaAccessOwnedBy(access, principal.ID) {
+				return MediaAccessDecision{Allowed: true, NoStore: true}, nil
+			}
+			viewer = principal.ID
+		}
+		if profilePhoto && access.IsPublic {
+			allowed, err := s.repository.CanViewUserProfile(ctx, access.OwnerID, viewer)
+			if err != nil {
+				return MediaAccessDecision{}, err
+			}
+			return MediaAccessDecision{Allowed: allowed, Public: allowed && viewer == uuid.Nil, NoStore: true}, nil
+		}
+		if !access.IsPublic || !access.Published || access.PostID == nil {
+			return MediaAccessDecision{}, nil
+		}
+		allowed, err := s.repository.CanViewPostMedia(ctx, *access.PostID, viewer)
+		if err != nil {
+			return MediaAccessDecision{}, err
+		}
+		return MediaAccessDecision{Allowed: allowed, Public: allowed && viewer == uuid.Nil, NoStore: true}, nil
+	}
+	if access.OwnerType == "post" && !policy.AttachedToPost {
+		return MediaAccessDecision{}, nil
+	}
 	if policy.PubliclyAccessible() {
-		// Profile photos can become private at the same URL. Caches must
-		// contact the authorization endpoint again after that transition.
-		return MediaAccessDecision{Allowed: true, Public: true, NoStore: mediaAccessIsProfilePhoto(access)}, nil
+		return MediaAccessDecision{Allowed: true, Public: true}, nil
 	}
 	if access.OwnerType == "chat" {
 		if repository, ok := s.repository.(ports.PublicGroupAvatarAccess); ok {
@@ -80,6 +115,10 @@ func (s *MediaAccessService) Authorize(ctx context.Context, storagePrefix string
 		// when a viewer can infer its filename from a variant URL.
 		if len(requestedPaths) == 0 || !privatePhotoProcessedVariant(requestedPaths[0]) || s.privatePhotoAuthorizer == nil {
 			return MediaAccessDecision{}, nil
+		}
+		visible, err := s.repository.CanViewUserProfile(ctx, access.OwnerID, principal.ID)
+		if err != nil || !visible {
+			return MediaAccessDecision{}, err
 		}
 		policy.PrivatePhotoGrant, err = s.privatePhotoAuthorizer.HasApprovedPrivatePhotoAccess(ctx, access.OwnerID, principal.ID)
 		if err != nil {

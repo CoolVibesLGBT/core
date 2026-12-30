@@ -26,6 +26,8 @@ type PublicUserSummary struct {
 // authorization data, wallet state, preference bitsets, broadcast metadata,
 // database UUIDs and storage paths are deliberately absent.
 type PublicUserProfile struct {
+	IsFollowing     bool                  `json:"is_following,omitempty"`
+	IsFollowedBy    bool                  `json:"is_followed_by,omitempty"`
 	ID              SnowflakeID           `json:"id"`
 	PublicID        SnowflakeID           `json:"public_id"`
 	UserName        string                `json:"username"`

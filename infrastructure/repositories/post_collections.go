@@ -38,7 +38,7 @@ func (r *PostRepository) FetchPublicUserPostCollection(filters types.Filter, boo
 		Where("posts.author_id IN (?)", users).
 		Where("? IN (?)", filters.UserUUID, users).
 		Where("posts.published = TRUE AND posts.parent_id IS NULL AND posts.post_kind = ?", post.PostKindPost).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(filters.AuthUser.ID, "posts")).
 		Where("posts.expires_at IS NULL OR posts.expires_at > ?", time.Now().UTC()).
 		Preload("Location").Preload("Poll").Preload("Poll.Choices").
 		Preload("Event").Preload("Event.Location").Preload("Event.Attendees", preloadEventAttendees).

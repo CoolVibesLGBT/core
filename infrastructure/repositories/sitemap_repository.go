@@ -39,7 +39,7 @@ func (r *SitemapRepository) GetSitemapPosts(
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Order("updated_at DESC").
 		Limit(limit).
 		Offset(offset).
@@ -77,7 +77,7 @@ func (r *SitemapRepository) CountPublishedPosts(ctx context.Context) (int64, err
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Count(&count).Error
 
 	return count, err
@@ -93,7 +93,7 @@ func (r *SitemapRepository) GetLatestNewsPosts(ctx context.Context) ([]post.Post
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind = ?", post.PostKindNews).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("published_at >= ?", cutoff).
 		Order("published_at DESC").
 		Limit(1000).
@@ -307,7 +307,7 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 		Where("posts.published = ?", true).
 		Where("posts.deleted_at IS NULL").
 		Where("posts.post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEImagePrefix+"%").
 		Preload("Author").
@@ -364,7 +364,7 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 		Where("posts.published = ?", true).
 		Where("posts.deleted_at IS NULL").
 		Where("posts.post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEVideoPrefix+"%").
 		Preload("Attachments.File").

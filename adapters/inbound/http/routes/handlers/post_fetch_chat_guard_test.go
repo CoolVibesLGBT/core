@@ -13,7 +13,7 @@ type chatGuardPostRepository struct {
 	item *types.PublicPost
 }
 
-func (r *chatGuardPostRepository) FindPublicPostByPublicID(id int64) (*types.PublicPost, error) {
+func (r *chatGuardPostRepository) FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
 	return r.item, nil
 }
 

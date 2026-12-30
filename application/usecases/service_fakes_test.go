@@ -527,7 +527,7 @@ func (r *fakePostRepository) CreateContentablePost(ctx context.Context, values m
 	return &post.Post{ID: r.createdPostID, PostKind: post.PostKind(contentableType)}, nil
 }
 
-func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
+func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
 	if r.getPostByID != nil {
 		return r.getPostByID, nil
 	}
@@ -539,7 +539,7 @@ func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost
 }
 
 func (r *fakePostRepository) FindPublicPostByIDIncludingUnpublished(id uuid.UUID) (*types.PublicPost, error) {
-	return r.FindPublicPostByID(id)
+	return r.FindPublicPostByID(id, nil)
 }
 
 func (r *fakePostRepository) FindPublicPostBySlug(filters types.Filter) (*types.PublicPost, error) {
@@ -550,7 +550,7 @@ func (r *fakePostRepository) FindPublicPostBySlug(filters types.Filter) (*types.
 	return &types.PublicPost{Slug: filters.Slug}, nil
 }
 
-func (r *fakePostRepository) FindPublicPostByPublicID(id int64) (*types.PublicPost, error) {
+func (r *fakePostRepository) FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
 	r.getPostByPublicIDArg = id
 	if r.getPostByPublicID != nil {
 		return r.getPostByPublicID, nil

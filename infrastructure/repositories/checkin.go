@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"core/application/types"
-	"core/models"
 	"core/models/utils"
 	"strings"
 
@@ -16,10 +15,6 @@ func checkInScope(query *gorm.DB, filters types.Filter) *gorm.DB {
 	if filters.AuthUser == nil || filters.AuthUser.ID == uuid.Nil {
 		return query.Where("FALSE")
 	}
-	viewer := filters.AuthUser.ID
-	authors := repositorySubquery(query).Model(&models.User{}).Select("users.id")
-	authors = userAudienceScope(userBlockScope(authors, viewer, "users"), viewer, "users")
-	query = query.Where("posts.author_id IN (?)", authors)
 	// A shared post location is distinct from an author's current location.
 	locations := repositorySubquery(query).Model(&utils.Location{}).Select("locations.contentable_id").
 		Where("locations.contentable_type = ?", utils.LocationOwnerPost)

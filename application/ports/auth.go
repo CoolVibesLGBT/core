@@ -49,6 +49,7 @@ type SessionRevocationObserver interface {
 // paths. Sensitive credentials and large profile collections intentionally do
 // not cross the session repository boundary.
 type SessionUser struct {
+	PrivacyLevel     string
 	ID               uuid.UUID
 	PublicID         int64
 	Domain           domainuser.DomainKind

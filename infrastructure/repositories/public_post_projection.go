@@ -9,8 +9,8 @@ import (
 
 var _ ports.PublicPostReader = (*PostRepository)(nil)
 
-func (r *PostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
-	result, err := r.GetPostByID(id)
+func (r *PostRepository) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
+	result, err := r.getPostByID(id, false, postActorID(viewer))
 	if err != nil {
 		return nil, err
 	}
@@ -27,8 +27,8 @@ func (r *PostRepository) FindPublicPostBySlug(filters types.Filter) (*types.Publ
 	return &projected, nil
 }
 
-func (r *PostRepository) FindPublicPostByPublicID(id int64) (*types.PublicPost, error) {
-	result, err := r.GetPostByPublicID(id)
+func (r *PostRepository) FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
+	result, err := r.getPostByPublicID(id, postActorID(viewer))
 	if err != nil {
 		return nil, err
 	}

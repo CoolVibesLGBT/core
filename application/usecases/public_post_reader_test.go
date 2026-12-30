@@ -15,7 +15,7 @@ type projectionAwarePostRepository struct {
 
 var _ ports.PublicPostReader = (*projectionAwarePostRepository)(nil)
 
-func (r *projectionAwarePostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
+func (r *projectionAwarePostRepository) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
 	return &types.PublicPost{ID: 1, PublicID: 1}, nil
 }
 
@@ -23,7 +23,7 @@ func (r *projectionAwarePostRepository) FindPublicPostBySlug(filters types.Filte
 	return &types.PublicPost{ID: 2, PublicID: 2}, nil
 }
 
-func (r *projectionAwarePostRepository) FindPublicPostByPublicID(id int64) (*types.PublicPost, error) {
+func (r *projectionAwarePostRepository) FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
 	return &types.PublicPost{ID: types.SnowflakeID(id), PublicID: types.SnowflakeID(id)}, nil
 }
 

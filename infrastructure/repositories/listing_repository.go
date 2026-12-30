@@ -36,5 +36,5 @@ func (r *ListingRepository) GetJobSearches(filters types.Filter) (types.PublicPo
 }
 
 func (r *ListingRepository) GetClassified(filters types.Filter) (*types.PublicPost, error) {
-	return r.postRepo.FindPublicPostByPublicID(filters.PostID)
+	return r.postRepo.FindPublicPostByPublicID(filters.PostID, filters.AuthUser)
 }

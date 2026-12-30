@@ -71,7 +71,7 @@ func createReport(
 		// a fast pre-check. Revalidate after taking the same target lock used by
 		// moderation writes so a concurrent hide/delete cannot leave a new
 		// pending report attached to an ineligible target.
-		if err := validateReportTarget(tx, contentableType, contentableID); err != nil {
+		if err := validateReportTarget(tx, contentableType, contentableID, reporterID); err != nil {
 			return err
 		}
 		lockKey := fmt.Sprintf("report:%s:%s:%s", reporterID, contentableType, contentableID)
@@ -98,7 +98,7 @@ func createReport(
 	})
 }
 
-func validateReportTarget(tx *gorm.DB, contentableType models.EngagementContentableType, contentableID uuid.UUID) error {
+func validateReportTarget(tx *gorm.DB, contentableType models.EngagementContentableType, contentableID, reporterID uuid.UUID) error {
 	var count int64
 	query := tx
 	switch contentableType {
@@ -106,7 +106,7 @@ func validateReportTarget(tx *gorm.DB, contentableType models.EngagementContenta
 		query = query.Model(&post.Post{}).
 			Where("id = ? AND published = TRUE", contentableID).
 			Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-			Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'")
+			Scopes(postVisibility(reporterID, "posts"))
 	case models.EngagementContentableTypeUser:
 		query = query.Model(&models.User{}).Where("id = ?", contentableID)
 	default:

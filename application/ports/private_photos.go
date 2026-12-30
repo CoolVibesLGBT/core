@@ -36,6 +36,7 @@ type PrivatePhotoAccessRecord struct {
 }
 
 type PrivatePhotoRepository interface {
+	UserProfileAccess
 	FindPrivatePhotoUserByPublicID(ctx context.Context, publicID int64) (PrivatePhotoUser, error)
 	FindPrivatePhotoUserByID(ctx context.Context, userID uuid.UUID) (PrivatePhotoUser, error)
 	CountPrivatePhotos(ctx context.Context, ownerID uuid.UUID) (int64, error)

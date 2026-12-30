@@ -439,7 +439,8 @@ func HandlePostTip(s *usecases.PostService) fiber.Handler {
 func HandleFetchPost(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -448,10 +449,10 @@ func HandleFetchPost(s *usecases.PostService) fiber.Handler {
 
 		switch {
 		case filters.PostID > 0:
-			post, err = s.GetPostByPublicID(filters.PostID)
+			post, err = s.GetPostByPublicID(filters.PostID, filters.AuthUser)
 
 		case filters.PostUUID != uuid.Nil:
-			post, err = s.GetPostByID(filters.PostUUID)
+			post, err = s.GetPostByID(filters.PostUUID, filters.AuthUser)
 
 		case filters.Slug != nil && *filters.Slug != "":
 			post, err = s.GetPostBySlug(filters)
@@ -502,11 +503,12 @@ func HandleFetchPost(s *usecases.PostService) fiber.Handler {
 func HandleGetByID(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
-		post, err := s.GetPostByPublicID(filters.PostID)
+		post, err := s.GetPostByPublicID(filters.PostID, filters.AuthUser)
 		if err != nil {
 			if errors.Is(err, ports.ErrNotFound) {
 				return utils.SendError(c, fiber.StatusNotFound, constants.ErrPostNotFound)
@@ -521,7 +523,8 @@ func HandleGetByID(s *usecases.PostService) fiber.Handler {
 func HandleGetBySlug(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -539,11 +542,12 @@ func HandleGetBySlug(s *usecases.PostService) fiber.Handler {
 
 func HandleGetByPublicID(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
-		post, err := s.GetPostByPublicID(filters.PostID)
+		post, err := s.GetPostByPublicID(filters.PostID, filters.AuthUser)
 		if err != nil {
 			if errors.Is(err, ports.ErrNotFound) {
 				return utils.SendError(c, fiber.StatusNotFound, constants.ErrPostNotFound)
@@ -556,7 +560,8 @@ func HandleGetByPublicID(s *usecases.PostService) fiber.Handler {
 
 func HandleTimeline(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -570,7 +575,8 @@ func HandleTimeline(s *usecases.PostService) fiber.Handler {
 
 func HandleSearchPost(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -585,7 +591,8 @@ func HandleSearchPost(s *usecases.PostService) fiber.Handler {
 func HandleTimelineVibes(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -600,7 +607,8 @@ func HandleTimelineVibes(s *usecases.PostService) fiber.Handler {
 
 func HandleGetPostsByUser(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -616,7 +624,8 @@ func HandleGetPostsByUser(s *usecases.PostService) fiber.Handler {
 
 func HandleGetRepliesByUser(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -633,7 +642,8 @@ func HandleGetRepliesByUser(s *usecases.PostService) fiber.Handler {
 func HandleGetAllMediasByUser(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -673,7 +683,8 @@ func HandleGetAllLikesByUser(s *usecases.PostService) fiber.Handler {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "invalid uuid")
 		}
 
-		post, err := s.GetPostByID(id)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		post, err := s.GetPostByID(id, actorFromUser(viewer))
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusInternalServerError, constants.ErrInvalidInput, "failed to get post: "+err.Error())
 		}
@@ -713,7 +724,8 @@ func HandleGetUserPostCollection(s *usecases.PostService, bookmarks bool) fiber.
 func HandleGetTrends(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}
@@ -733,7 +745,8 @@ func HandleGetTrends(s *usecases.PostService) fiber.Handler {
 func HandleGetCategories(s *usecases.PostService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 		}

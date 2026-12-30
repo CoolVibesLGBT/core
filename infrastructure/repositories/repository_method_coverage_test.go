@@ -56,7 +56,7 @@ var repositoryMethodCoverage = map[string]string{
 		"GetLikesAfter", "GetMatchesAfter", "GetPassesAfter", "GetUnseenUsers", "RecordView", "RemoveMatch",
 	}, " "),
 	"MediaRepository": strings.Join([]string{
-		"AddMedia", "ClaimNextPendingMedia", "FindMediaAccessPrincipal", "FindMediaFileAccess", "GenerateStoragePath",
+		"AddMedia", "CanViewPostMedia", "CanViewUserProfile", "ClaimNextPendingMedia", "FindMediaAccessPrincipal", "FindMediaFileAccess", "GenerateStoragePath",
 		"IsActiveChatParticipant", "HasVisibleChatFileAccess", "IsPublicGroupAvatar", "MakeSureDirectoryPathExists", "MakeVideoVariant", "Node", "ProcessClaimedMedia",
 		"RequeueStaleProcessing", "SaveUploadedFile",
 	}, " "),
@@ -89,7 +89,7 @@ var repositoryMethodCoverage = map[string]string{
 	}, " "),
 	"PrivatePhotoRepository": strings.Join([]string{
 		"SocialNotificationsTransactional",
-		"AddPrivatePhoto", "ArePrivatePhotoUsersBlocked", "CountPrivatePhotos", "DeletePrivatePhoto", "IsPrivatePhotoOwnerPremium", "ListProfilePhotos", "MoveProfilePhoto",
+		"AddPrivatePhoto", "ArePrivatePhotoUsersBlocked", "CanViewUserProfile", "CountPrivatePhotos", "DeletePrivatePhoto", "IsPrivatePhotoOwnerPremium", "ListProfilePhotos", "MoveProfilePhoto",
 		"FindPrivatePhotoAccessByPublicID", "FindPrivatePhotoUserByID", "FindPrivatePhotoUserByPublicID", "GetPrivatePhotoAccess",
 		"HasApprovedPrivatePhotoAccess", "ListPrivatePhotoAccessRequests", "ListPrivatePhotos",
 		"RequestPrivatePhotoAccess", "RespondPrivatePhotoAccess", "RevokePrivatePhotoAccess", "GrantPrivatePhotoAccess",

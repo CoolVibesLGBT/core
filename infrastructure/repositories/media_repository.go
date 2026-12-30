@@ -48,11 +48,11 @@ func (r *MediaRepository) FindMediaFileAccess(ctx context.Context, storagePrefix
 			COALESCE(p.post_kind, '') AS post_kind,
 			COALESCE(p.contentable_type, '') AS contentable_type,
 			CASE WHEN m.owner_type = 'chat' THEN m.owner_id ELSE p.contentable_id END AS chat_id,
-			COALESCE(p.published, FALSE) AS published,
+			(COALESCE(p.published, FALSE) AND p.deleted_at IS NULL) AS published,
 			p.audience
 		`).
 		Joins("JOIN medias m ON m.file_id = f.id").
-		Joins("LEFT JOIN posts p ON p.id = m.owner_id AND p.deleted_at IS NULL").
+		Joins("LEFT JOIN posts p ON p.id = m.owner_id").
 		Where("f.storage_path = ? OR f.storage_path LIKE ?", storagePrefix, storagePrefix+".%").
 		Limit(1).
 		Scan(&access)
@@ -63,6 +63,12 @@ func (r *MediaRepository) FindMediaFileAccess(ctx context.Context, storagePrefix
 		return ports.MediaFileAccess{}, ports.ErrNotFound
 	}
 	return access, nil
+}
+
+func (r *MediaRepository) CanViewPostMedia(ctx context.Context, postID, viewer uuid.UUID) (bool, error) {
+	var count int64
+	err := visiblePosts(r.db.WithContext(ctx), viewer).Where("posts.id = ?", postID).Count(&count).Error
+	return count > 0, err
 }
 
 func (r *MediaRepository) FindMediaAccessPrincipal(ctx context.Context, publicID int64) (ports.MediaAccessPrincipal, error) {

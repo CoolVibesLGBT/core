@@ -52,12 +52,12 @@ func (r *handlerPostRepo) CreateContentablePost(ctx context.Context, values map[
 	return &post.Post{ID: r.createdID, PublicID: 1001, PostKind: post.PostKind(contentableType), AuthorID: author.ID}, nil
 }
 
-func (r *handlerPostRepo) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
+func (r *handlerPostRepo) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
 	return &types.PublicPost{ID: 1001, PublicID: 1001, PostKind: r.createContentableType}, nil
 }
 
 func (r *handlerPostRepo) FindPublicPostByIDIncludingUnpublished(id uuid.UUID) (*types.PublicPost, error) {
-	return r.FindPublicPostByID(id)
+	return r.FindPublicPostByID(id, nil)
 }
 
 func (r *handlerPostRepo) Like(filters types.Filter) error {

@@ -146,12 +146,12 @@ func NewRouter(deps Dependencies) *Router {
 	r.action.Register(constants.CMD_AUTH_REGISTER, handlers.HandleRegister(userService))
 	r.action.Register(constants.CMD_AUTH_LOGIN, handlers.HandleLogin(userService))
 	r.action.Register(constants.CMD_AUTH_LOGOUT, handlers.HandleLogout(sessionService), middleware.AuthMiddleware(sessionService))
-	r.action.Register(constants.CMD_USER_FETCH_PROFILE, handlers.HandleFetchUserProfile(userService))
+	r.action.Register(constants.CMD_USER_FETCH_PROFILE, handlers.HandleFetchUserProfile(userService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 	r.action.Register(constants.CMD_USER_VIEW_PROFILE, handlers.HandleUserViewProfile(userService), middleware.AuthMiddleware(sessionService))
 
 	r.action.Register(constants.CMD_SEARCH_LOOKUP_USER, handlers.HandleGetUsersStartingWith(userService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 	r.action.Register(constants.CMD_SEARCH_GLOBAL, handlers.HandleGlobalSearch(userService, postService, chatService), middleware.AuthMiddlewareWithoutCheck(sessionService))
-	r.action.Register(constants.CMD_SEARCH_TRENDS, handlers.HandleGetTrends(postService))
+	r.action.Register(constants.CMD_SEARCH_TRENDS, handlers.HandleGetTrends(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 
 	r.action.Register(constants.CMD_AUTH_USER_INFO, handlers.HandleUserInfo(userService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_USER_TRANSACTIONS, handlers.HandleWalletTransactions(paymentService), middleware.AuthMiddleware(sessionService))
@@ -225,8 +225,8 @@ func NewRouter(deps Dependencies) *Router {
 	r.action.Register(constants.CMD_POST_REPORT, handlers.HandlePostReport(postService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_POST_VIEW, handlers.HandlePostView(postService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_POST_EVENT_RSVP, handlers.HandlePostEventRSVP(postService), middleware.AuthMiddleware(sessionService))
-	r.action.Register(constants.CMD_POST_FETCH, handlers.HandleFetchPost(postService))
-	r.action.Register(constants.CMD_POST_GET, handlers.HandleGetBySlug(postService))
+	r.action.Register(constants.CMD_POST_FETCH, handlers.HandleFetchPost(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
+	r.action.Register(constants.CMD_POST_GET, handlers.HandleGetBySlug(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 
 	r.action.Register(constants.CMD_MODERATION_REPORTS_FETCH, handlers.HandleModerationFetchReports(moderationService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_MODERATION_REPORT_RESOLVE, handlers.HandleModerationResolveReport(moderationService), middleware.AuthMiddleware(sessionService))
@@ -235,11 +235,11 @@ func NewRouter(deps Dependencies) *Router {
 
 	r.action.Register(constants.CMD_POST_DELETE, handlers.HandlePostDelete(postService), middleware.AuthMiddleware(sessionService))
 	r.action.Register(constants.CMD_POST_TIP, handlers.HandlePostTip(postService), middleware.AuthMiddleware(sessionService))
-	r.action.Register(constants.CMD_POST_TIMELINE, handlers.HandleTimeline(postService))
-	r.action.Register(constants.CMD_POST_SEARCH, handlers.HandleSearchPost(postService))
+	r.action.Register(constants.CMD_POST_TIMELINE, handlers.HandleTimeline(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
+	r.action.Register(constants.CMD_POST_SEARCH, handlers.HandleSearchPost(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 
-	r.action.Register(constants.CMD_POST_VIBES, handlers.HandleTimelineVibes(postService))
-	r.action.Register(constants.CMD_USER_FETCH_STORIES, handlers.HandleFetchStories(userService))
+	r.action.Register(constants.CMD_POST_VIBES, handlers.HandleTimelineVibes(postService), middleware.AuthMiddlewareWithoutCheck(sessionService))
+	r.action.Register(constants.CMD_USER_FETCH_STORIES, handlers.HandleFetchStories(userService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 	r.action.Register(constants.CMD_USER_FETCH_NEARBY_USERS, handlers.HandleFetchNearbyUsers(userService), middleware.AuthMiddlewareWithoutCheck(sessionService))
 
 	// BROADCAST

@@ -8,9 +8,17 @@ import (
 	"github.com/google/uuid"
 )
 
+func (r *mediaAccessRepositoryFake) CanViewUserProfile(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
+
 type mediaAccessRepositoryFake struct {
 	access    ports.MediaFileAccess
 	principal ports.MediaAccessPrincipal
+}
+
+func (r *mediaAccessRepositoryFake) CanViewPostMedia(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 func (r *mediaAccessRepositoryFake) FindMediaFileAccess(context.Context, string) (ports.MediaFileAccess, error) {

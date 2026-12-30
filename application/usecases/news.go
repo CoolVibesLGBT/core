@@ -43,7 +43,7 @@ func (s *NewsService) CreateNews(context context.Context, values map[string][]st
 }
 
 func (s *NewsService) GetPostByID(id uuid.UUID) (*types.PublicPost, error) {
-	postData, err := s.postRepo.FindPublicPostByID(id)
+	postData, err := s.postRepo.FindPublicPostByID(id, nil)
 	if err != nil {
 		return nil, constants.ErrPostLookupFailed.Format(err)
 	}

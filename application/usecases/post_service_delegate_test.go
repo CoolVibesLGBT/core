@@ -38,7 +38,7 @@ func TestPostServiceReadMethodsDelegateFilters(t *testing.T) {
 		t.Fatalf("expected slug filter to pass through, got %#v", postRepo.getPostBySlugFilter)
 	}
 
-	gotByPublicID, err := service.GetPostByPublicID(99)
+	gotByPublicID, err := service.GetPostByPublicID(99, nil)
 	if err != nil || gotByPublicID.PublicID != 99 || postRepo.getPostByPublicIDArg != 99 {
 		t.Fatalf("GetPostByPublicID() = %#v, arg=%d, err=%v", gotByPublicID, postRepo.getPostByPublicIDArg, err)
 	}

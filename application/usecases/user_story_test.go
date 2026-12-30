@@ -39,7 +39,7 @@ func (r *storyPostRepository) CreateContentablePost(ctx context.Context, values 
 	}, nil
 }
 
-func (r *storyPostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
+func (r *storyPostRepository) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
 	return &types.PublicPost{
 		ID:       1001,
 		PublicID: 1001,
@@ -48,7 +48,7 @@ func (r *storyPostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPos
 }
 
 func (r *storyPostRepository) FindPublicPostByIDIncludingUnpublished(id uuid.UUID) (*types.PublicPost, error) {
-	return r.FindPublicPostByID(id)
+	return r.FindPublicPostByID(id, nil)
 }
 
 func (r *storyPostRepository) FetchPublicPostsByKind(filters types.Filter) (types.PublicPostPage, error) {

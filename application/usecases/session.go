@@ -92,6 +92,7 @@ func mapResolvedSession(user *ports.SessionUser) *ResolvedSession {
 			DefaultLanguage:  user.DefaultLanguage,
 			PreferencesFlags: user.PreferencesFlags,
 			UserRole:         constants.UserRole(user.Role),
+			PrivacyLevel:     constants.PrivacyLevel(user.PrivacyLevel),
 			Balance:          user.Balance,
 		},
 		hasLocation: user.HasLocation,
