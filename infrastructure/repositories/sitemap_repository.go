@@ -27,6 +27,22 @@ func NewSitemapRepository(db *gorm.DB) *SitemapRepository {
 	return &SitemapRepository{db: db}
 }
 
+// Only use routes the web client can open without signing in. The queries
+// independently enforce public profile, post and media visibility.
+func sitemapPostURL(base string, kind post.PostKind, id int64) string {
+	if id <= 0 {
+		return ""
+	}
+	switch kind {
+	case post.PostKindPlace:
+		return fmt.Sprintf("%s/places/%d", strings.TrimRight(base, "/"), id)
+	case post.PostKindNews, post.PostKindPost, post.PostKindStatus, post.PostKindTimeline, post.PostKindGeneric, post.PostKindEvent, post.PostKindVideo:
+		return fmt.Sprintf("%s/status/%d", strings.TrimRight(base, "/"), id)
+	default:
+		return ""
+	}
+}
+
 func (r *SitemapRepository) GetSitemapPosts(
 	ctx context.Context,
 	limit int,
@@ -121,12 +137,13 @@ func (r *SitemapRepository) BuildNewsSitemap(
 
 	for _, p := range posts {
 
-		if p.Slug == nil || p.PublishedAt == nil {
+		loc := sitemapPostURL(baseURL, p.PostKind, p.PublicID)
+		if loc == "" || p.Slug == nil || p.PublishedAt == nil {
 			continue
 		}
 
 		urlSet.URLs = append(urlSet.URLs, sitemap.NewsURL{
-			Loc: fmt.Sprintf("%s/%s/%s", baseURL, p.PostKind, *p.Slug),
+			Loc: loc,
 			News: sitemap.NewsMeta{
 				Publication: sitemap.Publication{
 					Name:     siteName,
@@ -164,8 +181,6 @@ func (r *SitemapRepository) GenerateSitemapIndex(baseURL string) (string, error)
 		Maps: []Sitemap{
 			{Loc: baseURL + "/sitemap-news.xml"},
 			{Loc: baseURL + "/sitemap-posts.xml"},
-			{Loc: baseURL + "/sitemap-pillars.xml"},
-			{Loc: baseURL + "/sitemap-clusters.xml"},
 			{Loc: baseURL + "/sitemap-images.xml"},
 			{Loc: baseURL + "/sitemap-videos.xml"},
 		},
@@ -197,7 +212,8 @@ func (r *SitemapRepository) BuildPostSitemap(
 
 	for _, p := range posts {
 
-		if p.Slug == nil || p.PublishedAt == nil {
+		loc := sitemapPostURL(baseURL, p.PostKind, p.PublicID)
+		if loc == "" || p.Slug == nil || p.PublishedAt == nil {
 			continue
 		}
 
@@ -214,7 +230,7 @@ func (r *SitemapRepository) BuildPostSitemap(
 		}
 
 		urlSet.URLs = append(urlSet.URLs, sitemap.URL{
-			Loc:        fmt.Sprintf("%s/%s/%s", baseURL, p.PostKind, *p.Slug),
+			Loc:        loc,
 			LastMod:    p.UpdatedAt.UTC().Format(time.RFC3339),
 			Priority:   priority,
 			ChangeFreq: map[bool]string{true: "hourly", false: "daily"}[age <= 24*time.Hour],
@@ -310,7 +326,6 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEImagePrefix+"%").
-		Preload("Author").
 		Preload("Attachments").
 		Preload("Attachments.File").
 		Group("posts.id").
@@ -326,14 +341,18 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 
 	for _, p := range posts {
 
+		loc := sitemapPostURL(frontendURL, p.PostKind, p.PublicID)
+		if loc == "" {
+			continue
+		}
 		for _, attachment := range p.Attachments {
-			if attachment == nil || attachment.File.ID == uuid.Nil {
+			if attachment == nil || !attachment.IsPublic || attachment.File.ID == uuid.Nil {
 				continue
 			}
 
 			if strings.HasPrefix(attachment.File.MimeType, constants.MIMEImagePrefix) && attachment.File.StoragePath != "" {
 				urlSet.URLs = append(urlSet.URLs, sitemap.ImageURLItem{
-					Loc: fmt.Sprintf("%s/%s/%s/%d", frontendURL, p.Author.UserName, p.PostKind, p.PublicID),
+					Loc: loc,
 					Images: []sitemap.ImageEntry{
 						{
 							Loc:   apiURL + "/" + strings.TrimPrefix(attachment.File.StoragePath, "./"),
@@ -368,7 +387,6 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEVideoPrefix+"%").
 		Preload("Attachments.File").
-		Preload("Author").
 		Group("posts.id").
 		Find(&posts).Error
 
@@ -387,8 +405,12 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 			continue
 		}
 
+		loc := sitemapPostURL(frontendURL, p.PostKind, p.PublicID)
+		if loc == "" {
+			continue
+		}
 		for _, attachment := range p.Attachments {
-			if attachment == nil || attachment.File.ID == uuid.Nil {
+			if attachment == nil || !attachment.IsPublic || attachment.File.ID == uuid.Nil {
 				continue
 			}
 
@@ -405,7 +427,7 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 				}
 
 				urlSet.URLs = append(urlSet.URLs, sitemap.VideoURLItem{
-					Loc:    fmt.Sprintf("%s/%s/%s/%d", frontendURL, p.Author.UserName, p.PostKind, p.PublicID),
+					Loc:    loc,
 					Videos: []sitemap.VideoMeta{videoMeta},
 				})
 
