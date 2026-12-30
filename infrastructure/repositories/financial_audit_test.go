@@ -178,7 +178,10 @@ func TestFinancialReferralRejectsUnavailableAccountsIntegration(t *testing.T) {
 }
 
 func TestFinancialTipRejectsIneligibleRecipientsWithoutMovingMoneyIntegration(t *testing.T) {
-	for _, scenario := range []string{"blocked-by-payee", "blocked-by-payer", "banned", "bot", "domain", "post-domain", "overflow", "insufficient"} {
+	for _, scenario := range []string{
+		"blocked-by-payee", "blocked-by-payer", "banned", "private-profile", "private-post",
+		"bot", "domain", "post-domain", "overflow", "insufficient",
+	} {
 		t.Run(scenario, func(t *testing.T) {
 			db, repo, payer, payee, target, _ := prepareTipIntegration(t, datatypes.JSON([]byte("{}")))
 			expected := domainwallet.ErrTransferUnavailable
@@ -192,11 +195,23 @@ func TestFinancialTipRejectsIneligibleRecipientsWithoutMovingMoneyIntegration(t 
 				if _, err := NewEngagementRepository(db).ApplyReciprocalUserInteraction(context.Background(), actor, other, socialIntent(t, domainuser.InteractionBlock, true)); err != nil {
 					t.Fatal(err)
 				}
-				expected = domainwallet.ErrTransferBlocked
+				// Hidden posts must not disclose the author or the reason for denial.
+				expected = constants.ErrPostNotFound
 			case "banned":
 				if err := db.Model(&models.User{}).Where("id = ?", payee.ID).Update("user_role", constants.UserRoleBanned).Error; err != nil {
 					t.Fatal(err)
 				}
+				expected = constants.ErrPostNotFound
+			case "private-profile":
+				if err := db.Model(&payee).Update("privacy_level", constants.PrivacyPrivate).Error; err != nil {
+					t.Fatal(err)
+				}
+				expected = constants.ErrPostNotFound
+			case "private-post":
+				if err := db.Model(&target).Update("audience", "private").Error; err != nil {
+					t.Fatal(err)
+				}
+				expected = constants.ErrPostNotFound
 			case "bot":
 				if err := db.Model(&models.User{}).Where("id = ?", payee.ID).Update("is_bot", true).Error; err != nil {
 					t.Fatal(err)
