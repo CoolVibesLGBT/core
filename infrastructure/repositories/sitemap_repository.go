@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"core/constants"
+	"core/models"
 	"core/models/post"
 	"core/models/sitemap"
 	"core/models/taxonomy"
@@ -41,6 +42,19 @@ func sitemapPostURL(base string, kind post.PostKind, id int64) string {
 	default:
 		return ""
 	}
+}
+
+// All feeds must link to records on the requested site. A place detail
+// corresponds to the same top-level place as the public directory.
+func sitemapEntryURL(base string, p *post.Post) string {
+	domain := models.GetDomainKind(base)
+	if domain == models.UnknownDomain || p.Domain != domain {
+		return ""
+	}
+	if p.PostKind == post.PostKindPlace && (p.ParentID != nil || p.ContentableType == nil || *p.ContentableType != string(post.PostKindPlace)) {
+		return ""
+	}
+	return sitemapPostURL(base, p.PostKind, p.PublicID)
 }
 
 func (r *SitemapRepository) GetSitemapPosts(
@@ -137,7 +151,7 @@ func (r *SitemapRepository) BuildNewsSitemap(
 
 	for _, p := range posts {
 
-		loc := sitemapPostURL(baseURL, p.PostKind, p.PublicID)
+		loc := sitemapEntryURL(baseURL, &p)
 		if loc == "" || p.Slug == nil || p.PublishedAt == nil {
 			continue
 		}
@@ -212,12 +226,22 @@ func (r *SitemapRepository) BuildPostSitemap(
 
 	for _, p := range posts {
 
-		loc := sitemapPostURL(baseURL, p.PostKind, p.PublicID)
-		if loc == "" || p.Slug == nil || p.PublishedAt == nil {
+		loc := sitemapEntryURL(baseURL, &p)
+		if loc == "" {
 			continue
 		}
 
-		age := time.Since(*p.PublishedAt)
+		// Directory entries publish on creation and don't go through the
+		// moderation action that supplies PublishedAt. Their URL uses PublicID.
+		publishedAt := p.PublishedAt
+		if p.PostKind == post.PostKindPlace {
+			if publishedAt == nil {
+				publishedAt = &p.CreatedAt
+			}
+		} else if p.Slug == nil || publishedAt == nil {
+			continue
+		}
+		age := time.Since(*publishedAt)
 		priority := "0.6"
 
 		switch {
@@ -310,7 +334,11 @@ func (r *SitemapRepository) GenerateNewsSitemap(
 	ctx context.Context,
 	baseURL string,
 ) ([]byte, error) {
-	return r.BuildNewsSitemap(ctx, baseURL, "Your Site", "tr")
+	name := "CoolVibes"
+	if models.GetDomainKind(baseURL) == models.KewlSwap {
+		name = "KewlSwap"
+	}
+	return r.BuildNewsSitemap(ctx, baseURL, name, "tr")
 }
 
 func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendURL string, apiURL string) ([]byte, error) {
@@ -341,7 +369,7 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 
 	for _, p := range posts {
 
-		loc := sitemapPostURL(frontendURL, p.PostKind, p.PublicID)
+		loc := sitemapEntryURL(frontendURL, &p)
 		if loc == "" {
 			continue
 		}
@@ -405,7 +433,7 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 			continue
 		}
 
-		loc := sitemapPostURL(frontendURL, p.PostKind, p.PublicID)
+		loc := sitemapEntryURL(frontendURL, &p)
 		if loc == "" {
 			continue
 		}
