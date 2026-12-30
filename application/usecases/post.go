@@ -48,6 +48,13 @@ func (s *PostService) ServiceName() string {
 }
 
 func (s *PostService) CreatePost(context context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User, postKind post.PostKind) (*types.PublicPost, error) {
+	if postKind == post.PostKindCheckIn {
+		fields, err := checkInFields(values)
+		if err != nil {
+			return nil, err
+		}
+		values = fields
+	}
 	_post, err := s.postRepo.CreateContentablePost(context, values, files, author, string(postKind), nil)
 	if err != nil {
 		return nil, err
@@ -56,8 +63,8 @@ func (s *PostService) CreatePost(context context.Context, values map[string][]st
 	return s.postRepo.FindPublicPostByIDIncludingUnpublished(_post.ID)
 }
 
-func (s *PostService) GetPostByID(id uuid.UUID) (*types.PublicPost, error) {
-	postData, err := s.postRepo.FindPublicPostByID(id)
+func (s *PostService) GetPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
+	postData, err := s.postRepo.FindPublicPostByID(id, viewer)
 	if err != nil {
 		return nil, constants.ErrPostLookupFailed.Format(err)
 	}
@@ -72,8 +79,8 @@ func (s *PostService) GetPostBySlug(filters types.Filter) (*types.PublicPost, er
 	return postData, nil
 }
 
-func (s *PostService) GetPostByPublicID(id int64) (*types.PublicPost, error) {
-	postData, err := s.postRepo.FindPublicPostByPublicID(id)
+func (s *PostService) GetPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
+	postData, err := s.postRepo.FindPublicPostByPublicID(id, viewer)
 	if err != nil {
 		return nil, constants.ErrPostLookupFailed.Format(err)
 	}

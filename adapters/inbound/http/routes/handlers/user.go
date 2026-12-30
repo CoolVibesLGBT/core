@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 func HandleUserReport(s *usecases.UserService) fiber.Handler {
@@ -67,6 +68,7 @@ func HandleRegister(s *usecases.UserService) fiber.Handler {
 		}
 
 		userObj, token, err := s.RegisterUser(c.Context(), usecases.RegisterInput{
+			AdultConsent:   len(form.Value["adult_consent"]) == 1 && multipartValue(form.Value, "adult_consent") == "true",
 			Name:           multipartValue(form.Value, "name"),
 			Nickname:       multipartValue(form.Value, "nickname"),
 			Password:       multipartValue(form.Value, "password"),
@@ -77,13 +79,26 @@ func HandleRegister(s *usecases.UserService) fiber.Handler {
 			Referral:       multipartValue(form.Value, "referralCode"),
 		})
 		if err != nil {
+			if errors.Is(err, constants.ErrInvalidCaptcha) {
+				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidCaptcha)
+			}
+			if errors.Is(err, usecases.ErrCaptchaUnavailable) || errors.Is(err, usecases.ErrCaptchaNotConfigured) {
+				return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrCaptchaUnavailable)
+			}
 			if errors.Is(err, domainuser.ErrInvalidReferralCode) || errors.Is(err, domainuser.ErrReferralUnavailable) {
 				return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 			}
 			if errors.Is(err, ports.ErrRegistrationPersistence) {
 				return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrDatabaseError)
 			}
-			return utils.SendErrorWithMessage(c, fiber.StatusUnauthorized, constants.ErrUserExists, err.Error())
+			switch {
+			case errors.Is(err, usecases.ErrUsernameAlreadyExists), errors.Is(err, usecases.ErrEmailAlreadyExists):
+				return utils.SendError(c, fiber.StatusConflict, constants.ErrUserExists)
+			case isProfileValidationError(err), errors.Is(err, domainuser.ErrInvalidDomain), errors.Is(err, domainuser.ErrUsernameRequired), errors.Is(err, domainuser.ErrUsernameInvalidFormat), errors.Is(err, domainuser.ErrDisplayNameRequired), errors.Is(err, domainuser.ErrAdultConsentRequired):
+				return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
+			default:
+				return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrInternalServer)
+			}
 		}
 
 		return utils.SendSuccess(c, fiber.StatusOK, fiber.Map{
@@ -135,9 +150,13 @@ func HandleAuthCheck(s *usecases.UserService) fiber.Handler {
 		// projection. Reload the account internally, then cross the HTTP boundary
 		// through the allowlisted public-ID projection.
 		user, err := s.GetUserByID(sessionUser.ID)
-		if err != nil || user == nil {
+		if errors.Is(err, ports.ErrNotFound) || (err == nil && user == nil) {
 			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
 		}
+		if err != nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrDatabaseError)
+		}
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		return utils.SendSuccess(c, fiber.StatusOK, usecases.AuthUserResponse(user))
 	}
 }
@@ -258,6 +277,19 @@ func HandleUploadStory(s *usecases.UserService) fiber.Handler {
 	}
 }
 
+func HandleLogout(service *usecases.SessionService) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		session := middleware.GetSession(c)
+		if session == nil {
+			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
+		}
+		if err := service.Logout(c.Context(), session); err != nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrInternalServer)
+		}
+		return utils.SendSuccess(c, fiber.StatusOK, fiber.Map{"logged_out": true})
+	}
+}
+
 func HandleUserInfo(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		auth_user, ok := middleware.GetAuthenticatedUser(c)
@@ -266,10 +298,13 @@ func HandleUserInfo(s *usecases.UserService) fiber.Handler {
 		}
 
 		userInfo, err := s.GetUserByID(auth_user.ID)
-		if err != nil {
+		if errors.Is(err, ports.ErrNotFound) || (err == nil && userInfo == nil) {
 			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
 		}
-
+		if err != nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrDatabaseError)
+		}
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
 			"user": usecases.AuthUserResponse(userInfo),
 		}, "User info fetched successfully")
@@ -278,33 +313,35 @@ func HandleUserInfo(s *usecases.UserService) fiber.Handler {
 
 func HandleSetUserPreferences(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-
-		auth_user, ok := middleware.GetAuthenticatedUser(c)
+		owner, ok := middleware.GetAuthenticatedUser(c)
 		if !ok {
 			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
 		}
-
-		preferenceItemId := c.FormValue("id")
-		if len(preferenceItemId) == 0 {
+		form, _ := c.MultipartForm()
+		for _, field := range []string{"id", "enabled"} {
+			if (form != nil && len(form.Value[field]) != 1) ||
+				(form == nil && len(c.Request().PostArgs().PeekMulti(field)) != 1) {
+				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+			}
+		}
+		id, err := uuid.Parse(c.FormValue("id"))
+		enabled := c.FormValue("enabled")
+		if err != nil || id == uuid.Nil || (enabled != "true" && enabled != "false") {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}
-
-		enabledStr := c.FormValue("enabled")
-		enabled, err := strconv.ParseBool(enabledStr)
-		if err != nil {
-			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+		// The client's optional bit_index is a hint only. The repository
+		// resolves the item and its exclusivity from the stored catalog.
+		err = s.UpsertUserPreference(c.Context(), owner.ID, id.String(), enabled == "true")
+		if errors.Is(err, constants.ErrPreferenceItemNotFound) {
+			return utils.SendError(c, fiber.StatusNotFound, constants.ErrPreferenceItemNotFound)
 		}
-
-		err = s.UpsertUserPreference(c.Context(), auth_user.ID, preferenceItemId, enabled)
 		if err != nil {
-			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrUnknown)
+			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrInternalServer)
 		}
-
-		userInfo, err := s.GetUserByID(auth_user.ID)
-		if err != nil {
-			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
+		userInfo, err := s.GetUserByID(owner.ID)
+		if err != nil || userInfo == nil || userInfo.ID != owner.ID {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrDatabaseError)
 		}
-
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
 			"user": usecases.AuthUserResponse(userInfo),
 		}, "User preferences updated successfully")
@@ -313,7 +350,8 @@ func HandleSetUserPreferences(s *usecases.UserService) fiber.Handler {
 
 func HandleFetchStories(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		filters, err := ParseFilters(c, nil)
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		filters, err := ParseFilters(c, viewer)
 		if err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}
@@ -339,7 +377,11 @@ func HandleFetchNearbyUsers(s *usecases.UserService) fiber.Handler {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
 		}
 
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		users, lastDistance, err := s.FetchNearbyUsers(filters)
+		if errors.Is(err, constants.ErrDistanceCursorRequired) {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+		}
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
 				return utils.SendError(c, fiber.StatusGatewayTimeout, constants.ErrRequestTimeout)
@@ -348,7 +390,7 @@ func HandleFetchNearbyUsers(s *usecases.UserService) fiber.Handler {
 		}
 
 		var cursorObj *types.Cursor
-		if len(users) > 0 {
+		if len(users) > 0 && len(users) == filters.Limit {
 			last := users[len(users)-1]
 			nextCursor, err := types.NewPublicIDDistanceCursor(int64(last.PublicID), lastDistance)
 			if err != nil {
@@ -470,7 +512,7 @@ func HandleToggleFollow(s *usecases.UserService) fiber.Handler {
 
 		user, err := s.GetUserByID(auth_user.ID)
 		if err != nil {
-			return utils.SendErrorWithMessage(c, fiber.StatusInternalServerError, constants.ErrDatabaseError, err.Error())
+			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrDatabaseError)
 		}
 
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
@@ -490,9 +532,14 @@ func HandleGetUsersStartingWith(s *usecases.UserService) fiber.Handler {
 			}, "Users fetched successfully")
 		}
 
-		users, err := s.GetPublicUsersStartingWith(searchStr, limit)
+		if len([]rune(searchStr)) > 120 {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+		}
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
+		viewer, _ := middleware.GetAuthenticatedUser(c)
+		users, err := s.SearchPublicUsers(types.Filter{AuthUser: actorFromUser(viewer), Context: c.Context(), Search: &searchStr, Limit: limit})
 		if err != nil {
-			return utils.SendErrorWithMessage(c, fiber.StatusInternalServerError, constants.ErrDatabaseError, err.Error())
+			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrDatabaseError)
 		}
 
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
@@ -514,7 +561,24 @@ func HandleUpdateUserProfile(s *usecases.UserService) fiber.Handler {
 			return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, "invalid form data")
 		}
 
+		settings := make(map[string]*bool)
+		for _, key := range []string{"hide_online_status", "hide_nearby", "mute_chat_notifications", "mute_push_notifications"} {
+			values, present := form.Value[key]
+			if !present {
+				continue
+			}
+			if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+				return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+			}
+			enabled := values[0] == "true"
+			settings[key] = &enabled
+		}
 		user, err := s.UpdateUserProfile(c.Context(), *auth_user, usecases.UpdateUserProfileInput{
+			HideOnlineStatus:      settings["hide_online_status"],
+			HideNearby:            settings["hide_nearby"],
+			MuteChatNotifications: settings["mute_chat_notifications"],
+			MutePushNotifications: settings["mute_push_notifications"],
+
 			UserName:                multipartValue(form.Value, "username"),
 			Password:                multipartValue(form.Value, "password"),
 			CurrentPassword:         multipartValue(form.Value, "current_password"),
@@ -578,6 +642,8 @@ func isProfileValidationError(err error) bool {
 		usecases.ErrInvalidLocationOwner,
 		domainuser.ErrInvalidBirthDate,
 		domainuser.ErrFutureBirthDate,
+		domainuser.ErrMinimumAge,
+		domainuser.ErrNewPasswordLength,
 		domainuser.ErrInvalidEmail,
 		domainuser.ErrInvalidWebsite,
 		domainuser.ErrInvalidPrivacyLevel,
@@ -945,21 +1011,21 @@ func HandleUserNotifications(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
 
 		auth_user, ok := middleware.GetAuthenticatedUser(c)
-		if !ok {
+		if !ok || auth_user == nil {
 			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
 		}
 
 		limit := 100 // default limit
-		limitStr := c.FormValue("limit")
+		limitStr := requestField(c, "limit")
 		if limitStr != "" {
 			parsedLimit, err := strconv.Atoi(limitStr)
-			if err != nil || parsedLimit <= 0 {
+			if err != nil || parsedLimit <= 0 || parsedLimit > constants.MAXIMUM_LIMIT {
 				return utils.SendError(c, fiber.StatusBadRequest, "Invalid limit value")
 			}
 			limit = parsedLimit
 		}
 
-		cursor, err := parseTimeCursor(c.FormValue("cursor"))
+		cursor, err := parseMatchListCursor(requestField(c, "cursor"))
 		if err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, "Invalid cursor format.")
 		}
@@ -968,13 +1034,17 @@ func HandleUserNotifications(s *usecases.UserService) fiber.Handler {
 		if err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, "Failed to fetch notifications")
 		}
-		prevCursorToken, nextCursorToken, err := encodeTimeCursorPair(cursor, nextCursor)
+		prevCursorToken, nextCursorToken, err := encodeSocialCursorPair(cursor, nextCursor)
 		if err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, "Failed to encode cursor")
 		}
 
+		inbox := make([]usecases.NotificationView, 0, len(notifications))
+		for _, item := range notifications {
+			inbox = append(inbox, usecases.InboxNotification(item, auth_user.PublicID))
+		}
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, fiber.Map{
-			"notifications": notifications,
+			"notifications": inbox,
 			"cursor": fiber.Map{
 				"prev": prevCursorToken,
 				"next": nextCursorToken,
@@ -985,6 +1055,9 @@ func HandleUserNotifications(s *usecases.UserService) fiber.Handler {
 
 func HandleUserDelete(s *usecases.UserService) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		if c.Method() != fiber.MethodPost {
+			return c.SendStatus(fiber.StatusMethodNotAllowed)
+		}
 
 		auth_user, ok := middleware.GetAuthenticatedUser(c)
 		if !ok {
@@ -1001,6 +1074,9 @@ func HandleUserDelete(s *usecases.UserService) fiber.Handler {
 			UserUUID: auth_user.ID,
 		}
 		delUserError := s.DeleteUser(filters)
+		if errors.Is(delUserError, constants.ErrBillingUnavailable) || errors.Is(delUserError, constants.ErrBillingConflict) {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, constants.ErrBillingUnavailable)
+		}
 		if delUserError != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, "Failed to delete user")
 		}

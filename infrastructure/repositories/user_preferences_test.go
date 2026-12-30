@@ -39,3 +39,23 @@ func TestUpdatePreferenceFlagsRejectsInvalidStoredBit(t *testing.T) {
 		t.Fatal("negative stored bit index was accepted")
 	}
 }
+
+func TestRemovingStaleSingleChoicePreservesCurrentSelection(t *testing.T) {
+	category := models.PreferenceCategory{Items: []models.PreferenceItem{{BitIndex: 3}, {BitIndex: 9}}}
+	encoded, err := updatePreferenceFlags("0200", category, category.Items[0], false)
+	if err != nil || encoded != "0200" {
+		t.Fatalf("stale removal changed selection: got %q, %v", encoded, err)
+	}
+}
+
+func TestMatchInterestCatalogExcludesPrivateCategoriesAndCollisions(t *testing.T) {
+	catalog := models.PreferencesData{
+		Interests:  []models.PreferenceCategory{{Items: []models.PreferenceItem{{BitIndex: 1}, {BitIndex: 3}}}},
+		Attributes: []models.PreferenceCategory{{Items: []models.PreferenceItem{{BitIndex: 2}}}},
+		Fantasies:  []models.PreferenceCategory{{Items: []models.PreferenceItem{{BitIndex: 3}, {BitIndex: 4}}}},
+	}
+	got := matchInterestsWithCatalog(models.User{PreferencesFlags: "1e"}, matchInterestBits(catalog))
+	if len(got) != 1 || got[0] != "interest:1" {
+		t.Fatalf("unexpected interest set %v", got)
+	}
+}

@@ -7,11 +7,13 @@ import (
 	"core/constants"
 	domainmedia "core/domain/media"
 	"core/helpers"
+	"core/infrastructure/storage"
 	"core/models/media"
 	"core/models/utils"
 	"errors"
 	"fmt"
 	"image"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,11 +48,11 @@ func (r *MediaRepository) FindMediaFileAccess(ctx context.Context, storagePrefix
 			COALESCE(p.post_kind, '') AS post_kind,
 			COALESCE(p.contentable_type, '') AS contentable_type,
 			CASE WHEN m.owner_type = 'chat' THEN m.owner_id ELSE p.contentable_id END AS chat_id,
-			COALESCE(p.published, FALSE) AS published,
+			(COALESCE(p.published, FALSE) AND p.deleted_at IS NULL) AS published,
 			p.audience
 		`).
 		Joins("JOIN medias m ON m.file_id = f.id").
-		Joins("LEFT JOIN posts p ON p.id = m.owner_id AND p.deleted_at IS NULL").
+		Joins("LEFT JOIN posts p ON p.id = m.owner_id").
 		Where("f.storage_path = ? OR f.storage_path LIKE ?", storagePrefix, storagePrefix+".%").
 		Limit(1).
 		Scan(&access)
@@ -61,6 +63,12 @@ func (r *MediaRepository) FindMediaFileAccess(ctx context.Context, storagePrefix
 		return ports.MediaFileAccess{}, ports.ErrNotFound
 	}
 	return access, nil
+}
+
+func (r *MediaRepository) CanViewPostMedia(ctx context.Context, postID, viewer uuid.UUID) (bool, error) {
+	var count int64
+	err := visiblePosts(r.db.WithContext(ctx), viewer).Where("posts.id = ?", postID).Count(&count).Error
+	return count > 0, err
 }
 
 func (r *MediaRepository) FindMediaAccessPrincipal(ctx context.Context, publicID int64) (ports.MediaAccessPrincipal, error) {
@@ -103,6 +111,9 @@ func (r *MediaRepository) GenerateStoragePath(userId uuid.UUID, ownerID uuid.UUI
 	id := uuid.New().String()
 	date := time.Now().Format("2006-01-02")
 	baseDir := "./static/uploads"
+	if storage.Enabled() {
+		baseDir = strings.TrimSuffix(storage.Prefix, "/")
+	}
 
 	switch ownerType {
 	case media.OwnerUser:
@@ -268,7 +279,30 @@ func (r *MediaRepository) MakeSureDirectoryPathExists(path string) error {
 	return os.MkdirAll(dir, os.ModePerm)
 }
 
+func removeMediaTempDir(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		slog.Warn("Could not remove media temporary directory", "error", err)
+	}
+}
+
 func (r *MediaRepository) SaveUploadedFile(file *domainmedia.UploadedFile, path string) (retErr error) {
+	if storage.IsRemote(path) {
+		client, err := storage.FromEnv()
+		if err != nil {
+			return err
+		}
+		dir, err := os.MkdirTemp("", "coolvibes-upload-*")
+		if err != nil {
+			return err
+		}
+		defer removeMediaTempDir(dir)
+		localPath := filepath.Join(dir, filepath.Base(path))
+		if err := r.SaveUploadedFile(file, localPath); err != nil {
+			return err
+		}
+		return client.UploadFile(context.Background(), path, localPath)
+	}
+
 	if err := file.Validate(); err != nil {
 		return err
 	}
@@ -667,45 +701,90 @@ func (r *MediaRepository) ProcessClaimedMedia(item *media.Media) error {
 	if item == nil {
 		return nil
 	}
-
-	ext := strings.ToLower(filepath.Ext(item.File.StoragePath))
-
-	switch {
-	case strings.HasPrefix(item.File.MimeType, constants.MIMEImagePrefix):
-		imageVariants, width, height, err := r.generateImageVariants(item.File.StoragePath, ext, item.Role)
-		if err != nil {
-			if markErr := r.markMediaFailed(item.ID, err); markErr != nil {
-				return constants.ErrMediaProcessingStatusFailed.Format(err, markErr)
-			}
-			item.ProcessingStatus = media.ProcessingStatusFailed
-			return err
+	variants, width, height, err := r.processMediaVariants(item)
+	if err != nil {
+		if markErr := r.markMediaFailed(item.ID, err); markErr != nil {
+			return constants.ErrMediaProcessingStatusFailed.Format(err, markErr)
 		}
-		if err := r.markMediaReady(item, width, height, &utils.FileVariants{Image: imageVariants}); err != nil {
-			return err
-		}
-		item.ProcessingStatus = media.ProcessingStatusReady
-		return nil
-	case strings.HasPrefix(item.File.MimeType, constants.MIMEVideoPrefix):
-		videoVariants, width, height, err := r.generateVideoVariants(item.File.StoragePath, ext, item.Role)
-		if err != nil {
-			if markErr := r.markMediaFailed(item.ID, err); markErr != nil {
-				return constants.ErrMediaProcessingStatusFailed.Format(err, markErr)
-			}
-			item.ProcessingStatus = media.ProcessingStatusFailed
-			return err
-		}
-		if err := r.markMediaReady(item, width, height, &utils.FileVariants{Video: videoVariants}); err != nil {
-			return err
-		}
-		item.ProcessingStatus = media.ProcessingStatusReady
-		return nil
-	default:
-		if err := r.markMediaReady(item, item.File.Width, item.File.Height, item.File.Variants); err != nil {
-			return err
-		}
-		item.ProcessingStatus = media.ProcessingStatusReady
-		return nil
+		item.ProcessingStatus = media.ProcessingStatusFailed
+		return err
 	}
+	if err := r.markMediaReady(item, width, height, variants); err != nil {
+		return err
+	}
+	item.ProcessingStatus = media.ProcessingStatusReady
+	return nil
+}
+
+func (r *MediaRepository) processMediaVariants(item *media.Media) (*utils.FileVariants, *int, *int, error) {
+	if !shouldProcessAsync(item.File.MimeType) {
+		return item.File.Variants, item.File.Width, item.File.Height, nil
+	}
+	originalPath := item.File.StoragePath
+	var client *storage.Client
+	if storage.IsRemote(originalPath) {
+		var err error
+		client, err = storage.FromEnv()
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		dir, err := os.MkdirTemp("", "coolvibes-media-*")
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		defer removeMediaTempDir(dir)
+		originalPath = filepath.Join(dir, filepath.Base(originalPath))
+		file, err := os.Create(originalPath)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		err = errors.Join(client.Download(context.Background(), item.File.StoragePath, file), file.Close())
+		if err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(originalPath))
+	var variants utils.FileVariants
+	var width, height *int
+	var err error
+	if strings.HasPrefix(item.File.MimeType, constants.MIMEImagePrefix) {
+		variants.Image, width, height, err = r.generateImageVariants(originalPath, ext, item.Role)
+	} else {
+		variants.Video, width, height, err = r.generateVideoVariants(originalPath, ext, item.Role)
+	}
+	if err != nil {
+		return nil, width, height, err
+	}
+	if client != nil {
+		if err := uploadProcessedVariants(client, item.File.StoragePath, originalPath, &variants); err != nil {
+			return nil, width, height, err
+		}
+	}
+	return &variants, width, height, nil
+}
+
+func uploadProcessedVariants(client *storage.Client, storagePath, originalPath string, variants *utils.FileVariants) error {
+	var files []*utils.VariantInfo
+	if image := variants.Image; image != nil {
+		files = append(files, image.Original, image.Icon, image.Thumbnail, image.Small, image.Medium, image.Large)
+	}
+	if video := variants.Video; video != nil {
+		files = append(files, video.Poster, video.Low, video.Medium, video.High, video.Preview)
+	}
+	for _, variant := range files {
+		if variant == nil {
+			continue
+		}
+		filename := filepath.Base(variant.URL)
+		remotePath := "./" + filepath.ToSlash(filepath.Join(filepath.Dir(storagePath), filename))
+		if filename != filepath.Base(originalPath) {
+			if err := client.UploadFile(context.Background(), remotePath, filepath.Join(filepath.Dir(originalPath), filename)); err != nil {
+				return err
+			}
+		}
+		variant.URL = publicFileURL(remotePath)
+	}
+	return nil
 }
 
 func (r *MediaRepository) AddMedia(ownerID uuid.UUID, ownerType media.OwnerType, userId uuid.UUID, role media.MediaRole, file *domainmedia.UploadedFile) (created *media.Media, retErr error) {
@@ -804,6 +883,15 @@ func cleanupStoredUploads(paths []string) error {
 func removeStoredUpload(storagePath string) error {
 	if strings.TrimSpace(storagePath) == "" {
 		return nil
+	}
+	if storage.IsRemote(storagePath) {
+		client, err := storage.FromEnv()
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return client.Delete(ctx, storagePath)
 	}
 	if _, err := os.Lstat(storagePath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {

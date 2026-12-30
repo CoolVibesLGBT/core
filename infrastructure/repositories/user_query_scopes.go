@@ -28,18 +28,22 @@ func userBlockScope(query *gorm.DB, viewer uuid.UUID, alias string) *gorm.DB {
 		Where(alias+".id NOT IN (?)", userRelationshipTargets(query, viewer, models.EngagementKindBlocking, true))
 }
 func userAudienceScope(query *gorm.DB, viewer uuid.UUID, alias string) *gorm.DB {
+	return query.Where(relationshipAudience(query, viewer, alias+".id", alias+".privacy_level"))
+}
+
+func relationshipAudience(query *gorm.DB, viewer uuid.UUID, id, level string) *gorm.DB {
 	fresh := func() *gorm.DB { return repositorySubquery(query) }
 	friendIDs := fresh().Model(&models.EngagementDetail{}).
 		Select("CASE WHEN engager_id = ? THEN engagee_id ELSE engager_id END", viewer).
 		Where("kind = ? AND details->>'status' = ?", models.EngagementKindFriendship, string(domainuser.FriendshipAccepted)).
 		Where("engager_id = ? OR engagee_id = ?", viewer, viewer)
-	friends := fresh().Where(alias+".privacy_level = ?", constants.PrivacyFriendsOnly).Where(alias+".id IN (?)", friendIDs)
+	friends := fresh().Where(level+" = ?", constants.PrivacyFriendsOnly).Where(id+" IN (?)", friendIDs)
 	following := userRelationshipTargets(query, viewer, models.EngagementKindFollowing, false)
 	followers := userRelationshipTargets(query, viewer, models.EngagementKindFollowing, true)
-	followsOnly := fresh().Where(alias+".privacy_level = ?", constants.PrivacyFollowersOnly).Where(alias+".id IN (?)", following)
-	mutuals := fresh().Where(alias+".privacy_level = ?", constants.PrivacyMutualsOnly).Where(alias+".id IN (?)", following).Where(alias+".id IN (?)", followers)
-	allowed := fresh().Where(alias+".id = ?", viewer).Or(alias+".privacy_level = ?", constants.PrivacyPublic).Or(friends).Or(followsOnly).Or(mutuals)
-	return query.Where(allowed)
+	followsOnly := fresh().Where(level+" = ?", constants.PrivacyFollowersOnly).Where(id+" IN (?)", following)
+	mutuals := fresh().Where(level+" = ?", constants.PrivacyMutualsOnly).Where(id+" IN (?)", following).Where(id+" IN (?)", followers)
+	allowed := fresh().Where(id+" = ?", viewer).Or(level+" = ?", constants.PrivacyPublic).Or(friends).Or(followsOnly).Or(mutuals)
+	return allowed
 }
 
 func localLiveSessionScope(query *gorm.DB, alias string) *gorm.DB {

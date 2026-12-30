@@ -34,12 +34,13 @@ type Filter struct {
 	Pillar  *string
 	Cluster *string
 
-	Name      *string
-	City      *string
-	Country   *string
-	Latitude  *float64
-	Longitude *float64
-	Distance  *float64
+	Name         *string
+	City         *string
+	Country      *string
+	Latitude     *float64
+	Longitude    *float64
+	Distance     *float64
+	RadiusMeters int
 
 	Cursor  *int64
 	Page    *int

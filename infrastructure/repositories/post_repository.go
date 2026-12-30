@@ -186,7 +186,7 @@ func (r *PostRepository) SetEventRSVP(
 			Joins("JOIN posts ON posts.id = events.post_id").
 			Where("posts.public_id = ? AND posts.published = TRUE AND posts.deleted_at IS NULL AND events.deleted_at IS NULL", postPublicID).
 			Where("posts.post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-			Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+			Scopes(postVisibility(userID, "posts")).
 			First(&event).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return post_payloads.ErrEventNotFound
@@ -347,17 +347,17 @@ func (r *PostRepository) GetPostByIDEx(id uuid.UUID) (*post.Post, error) {
 }
 
 func (r *PostRepository) GetPostByID(id uuid.UUID) (*post.Post, error) {
-	return r.getPostByID(id, false)
+	return r.getPostByID(id, false, uuid.Nil)
 }
 
 // GetPostByIDIncludingUnpublished is the explicit internal lookup used after
 // creation and by chat workflows. Public handlers use GetPostByID instead.
 func (r *PostRepository) GetPostByIDIncludingUnpublished(id uuid.UUID) (*post.Post, error) {
-	return r.getPostByID(id, true)
+	return r.getPostByID(id, true, uuid.Nil)
 }
 
-func (r *PostRepository) getPostByID(id uuid.UUID, includeUnpublished bool) (*post.Post, error) {
-	ids, err := postTreeIDs(r.db, r.db.Model(&post.Post{}).Where("id = ?", id), includeUnpublished)
+func (r *PostRepository) getPostByID(id uuid.UUID, includeUnpublished bool, viewer uuid.UUID) (*post.Post, error) {
+	ids, err := postTreeIDs(r.db, r.db.Model(&post.Post{}).Where("id = ?", id), includeUnpublished, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +448,7 @@ func (r *PostRepository) GetPostBySlug(filters types.Filter) (*post.Post, error)
 	if filters.Slug == nil || strings.TrimSpace(*filters.Slug) == "" {
 		return nil, constants.ErrPostSlugRequired
 	}
-	ids, err := postTreeIDs(r.db, r.db.Model(&post.Post{}).Where("slug = ?", *filters.Slug), false)
+	ids, err := postTreeIDs(r.db, r.db.Model(&post.Post{}).Where("slug = ?", *filters.Slug), false, postViewer(filters))
 	if err != nil {
 		return nil, err
 	}
@@ -550,11 +550,12 @@ func (r *PostRepository) GetPostBySlug(filters types.Filter) (*post.Post, error)
 }
 
 func (r *PostRepository) GetPostByPublicID(id int64) (*post.Post, error) {
+	return r.getPostByPublicID(id, uuid.Nil)
+}
+
+func (r *PostRepository) getPostByPublicID(id int64, viewer uuid.UUID) (*post.Post, error) {
 	var p post.Post
-
-	err := r.db.
-		First(&p, "public_id = ? AND published = TRUE AND post_kind NOT IN ? AND COALESCE(NULLIF(audience, ''), 'public') = 'public'", id, []post.PostKind{post.PostKindChat, post.PostKindMessage}).Error
-
+	err := r.db.Select("id").First(&p, "public_id = ?", id).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, constants.ErrPostPublicIDLookupNotFound.Format(ports.ErrNotFound, id)
@@ -562,7 +563,7 @@ func (r *PostRepository) GetPostByPublicID(id int64) (*post.Post, error) {
 		return nil, err
 	}
 
-	return r.GetPostByID(p.ID)
+	return r.getPostByID(p.ID, false, viewer)
 }
 
 func (r *PostRepository) GetPostByIDWithoutRelations(id uuid.UUID) (*post.Post, error) {
@@ -589,7 +590,7 @@ func (r *PostRepository) GetTimeline(filters types.Filter) (postQueryPage, error
 	query := r.db.Model(&post.Post{}).
 		Where("published = ?", true).
 		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
 		Where("post_kind IN ?", []string{string(post.PostKindPost), string(post.PostKindNews), string(post.PostKindStatus), string(post.PostKindVideo)}).
 		Where("parent_id IS NULL").
 		Order("public_id DESC").
@@ -647,8 +648,12 @@ func (r *PostRepository) GetTimeline(filters types.Filter) (postQueryPage, error
 func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, error) {
 	var posts []post.Post
 
+	publicMedia := r.db.Model(&media.Media{}).Select("1").
+		Joins("JOIN file_metadata ON file_metadata.id = medias.file_id").
+		Where("medias.owner_id = posts.id AND medias.owner_type = ? AND medias.is_public = TRUE", media.OwnerPost).
+		Where("(file_metadata.mime_type LIKE ? OR file_metadata.mime_type LIKE ?)", "image/%", "video/%")
+
 	query := r.db.Model(&post.Post{}).
-		//	Joins("INNER JOIN medias ON medias.owner_id = posts.id AND medias.owner_type = ?", "post").
 		Preload("Author").
 		Preload("Author.Avatar").
 		Preload("Author.Avatar.File").
@@ -662,7 +667,8 @@ func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, 
 		Preload("Attachments.File").
 		Where("post_kind IN ?", []string{string(post.PostKindPost), string(post.PostKindStatus)}).
 		Where("published = ?", true).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
+		Where("EXISTS (?)", publicMedia).
 		Order("posts.public_id DESC").
 		Limit(filters.Limit).
 		Group("posts.id")
@@ -695,14 +701,24 @@ func (r *PostRepository) GetTimelineVibes(filters types.Filter) (postQueryPage, 
 func (r *PostRepository) GetPostsByKind(filters types.Filter) (postQueryPage, error) {
 	var posts []post.Post
 
+	limit := filters.Limit
+	if limit <= 0 {
+		limit = constants.DEFAULT_LIMIT
+	}
+	if limit > constants.MAXIMUM_LIMIT {
+		limit = constants.MAXIMUM_LIMIT
+	}
+	filters.Limit = limit + 1
 	query := r.postsByKindQuery(filters)
-
+	if filters.Context != nil {
+		query = query.WithContext(filters.Context)
+	}
 	if err := query.Find(&posts).Error; err != nil {
 		return postQueryPage{}, err
 	}
-
 	var nextCursor *string
-	if len(posts) > 0 {
+	if len(posts) > limit {
+		posts = posts[:limit]
 		var cursorErr error
 		nextCursor, cursorErr = types.NewPublicIDCursor(posts[len(posts)-1].PublicID)
 		if cursorErr != nil {
@@ -720,7 +736,7 @@ func (r *PostRepository) postsByKindQuery(filters types.Filter) *gorm.DB {
 	query := r.db.Model(&post.Post{}).
 		Where("published = ?", true).
 		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
 		Where("post_kind = ?", filters.PostKind).
 		Where("parent_id IS NULL").
 		Order("public_id DESC").
@@ -755,6 +771,9 @@ func (r *PostRepository) postsByKindQuery(filters types.Filter) *gorm.DB {
 	if filters.PostKind == post.PostKindStory {
 		query = query.Where("created_at > ?", time.Now().Add(-24*time.Hour))
 	}
+	if filters.PostKind == post.PostKindCheckIn {
+		query = checkInScope(query, filters)
+	}
 
 	if filters.Cursor != nil {
 		query = query.Where("public_id < ?", *filters.Cursor)
@@ -777,7 +796,7 @@ func (r *PostRepository) FindPostsByKind(filters types.Filter) (postQueryPage, e
 	query := r.db.Model(&post.Post{}).
 		Where("published = ?", true).
 		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
 		Where("parent_id IS NULL").
 		Order("public_id DESC").
 		Limit(limit).
@@ -890,7 +909,7 @@ func (r *PostRepository) GetUserPosts(userId uuid.UUID, filters types.Filter) ([
 		Preload("Attachments.File").
 		Where("author_id = ? AND parent_id IS NULL AND post_kind = ? AND published = TRUE", userId, filters.PostKind).
 		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
 		Order("posts.public_id DESC").
 		Limit(filters.Limit)
 
@@ -913,7 +932,7 @@ func (r *PostRepository) GetUserPostReplies(filters types.Filter) ([]post.Post, 
 		Preload("Poll").
 		Preload("Poll.Choices").
 		Preload("Event").
-		Preload("Parent", "published = TRUE AND post_kind NOT IN ? AND COALESCE(NULLIF(audience, ''), 'public') = 'public'", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
+		Preload("Parent", func(db *gorm.DB) *gorm.DB { return visiblePosts(db, postViewer(filters)) }).
 		Preload("Event.Location").
 		Preload("Event.Attendees", preloadEventAttendees).
 		Preload("Author").
@@ -922,10 +941,11 @@ func (r *PostRepository) GetUserPostReplies(filters types.Filter) ([]post.Post, 
 		Preload("Hashtags").
 		Preload("Attachments").
 		Preload("Attachments.File").
-		Joins("JOIN posts visible_parents ON visible_parents.id = posts.parent_id AND visible_parents.published = TRUE AND visible_parents.deleted_at IS NULL AND visible_parents.post_kind NOT IN ('chat', 'message') AND COALESCE(NULLIF(visible_parents.audience, ''), 'public') = 'public'").
+		Joins("JOIN posts visible_parents ON visible_parents.id = posts.parent_id AND visible_parents.published = TRUE AND visible_parents.deleted_at IS NULL AND visible_parents.post_kind NOT IN ('chat', 'message')").
+		Scopes(postVisibility(postViewer(filters), "visible_parents")).
 		Where("posts.author_id = ? AND posts.parent_id IS NOT NULL AND posts.post_kind = ? AND posts.published = TRUE", filters.UserUUID, filters.PostKind).
 		Where("posts.post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "posts")).
 		Order("posts.public_id DESC").
 		Limit(filters.Limit)
 
@@ -952,7 +972,7 @@ func (r *PostRepository) GetUserMedias(filters types.Filter) ([]postMediaRow, *i
 		Where("medias.owner_type IN ?", []media.OwnerType{media.OwnerPost, media.OwnerNews, media.OwnerVideo}).
 		Where("public_media_posts.published = TRUE AND public_media_posts.deleted_at IS NULL").
 		Where("public_media_posts.post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(public_media_posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "public_media_posts")).
 		Order("medias.public_id DESC").
 		Limit(filters.Limit)
 
@@ -1063,7 +1083,7 @@ func (r *PostRepository) GetRecentHashtags(filters types.Filter) ([]types.Hashta
 		Where("hashtags.created_at >= ?", cutoff).
 		Where("hashtag_posts.published = TRUE AND hashtag_posts.deleted_at IS NULL").
 		Where("hashtag_posts.post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(hashtag_posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(postViewer(filters), "hashtag_posts")).
 		Group("hashtags.tag").
 		Order("count DESC").
 		Limit(filters.Limit).
@@ -1185,6 +1205,30 @@ func (r *PostRepository) transactionScoped(db *gorm.DB) *PostRepository {
 	return &scoped
 }
 
+// Validate the same reaction document for chat and public posts without
+// decoding unrelated event, check-in or article metadata through float64.
+func validatedPostExtras(values []string) (datatypes.JSON, error) {
+	if len(values) == 0 || (len(values) == 1 && values[0] == "") {
+		return nil, nil
+	}
+	var fields map[string]json.RawMessage
+	if len(values) != 1 || json.Unmarshal([]byte(values[0]), &fields) != nil || fields == nil {
+		return nil, constants.ErrInvalidInput
+	}
+	if raw, exists := fields["emoticon"]; exists {
+		document, err := chat.ParseEmoticonExtras([]string{`{"emoticon":` + string(raw) + `}`})
+		if err != nil || document == nil {
+			return nil, constants.ErrInvalidInput
+		}
+		normalized, err := json.Marshal(document)
+		if err != nil {
+			return nil, err
+		}
+		fields["emoticon"] = normalized
+	}
+	return json.Marshal(fields)
+}
+
 func (r *PostRepository) CreateContentablePost(ctx context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User, contentableType string, contentableID *uuid.UUID) (createdPost *post.Post, retErr error) {
 	createdMediaPaths := make([]string, 0, len(files))
 	committed := false
@@ -1225,6 +1269,16 @@ func (r *PostRepository) runPostCommitCommentSideEffects(ctx context.Context, au
 	// The parent aggregate is committed with the comment itself. Only external
 	// notification delivery remains a best-effort post-commit side effect.
 	if author == nil || author.ID == creation.parentPost.AuthorID || r.userRepo == nil {
+		return
+	}
+	// A reply can have a narrower audience than its parent. Never notify
+	// a recipient who cannot read it, even if they own the parent.
+	var visible int64
+	if creation.post == nil {
+		return
+	}
+	if err := visiblePosts(r.userRepo.db.WithContext(ctx), creation.parentPost.AuthorID).
+		Where("posts.id = ?", creation.post.ID).Count(&visible).Error; err != nil || visible == 0 {
 		return
 	}
 	if err := r.sendNotificationWithType(
@@ -1285,7 +1339,6 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 		Town            string  `form:"location[town]"`
 		Postcode        string  `form:"location[postcode]"`
 		Country         string  `form:"location[country]"`
-		Extras          string  `form:"extras"`
 		Metadata        string  `form:"metadata"`
 	}
 
@@ -1298,6 +1351,14 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 
 	tx := r.DB()
 
+	if contentableType != string(post.PostKindChat) {
+		audience, err := storedPostAudience(author.PrivacyLevel, postForm.Audience)
+		if err != nil {
+			return nil, err
+		}
+		postForm.Audience = audience
+	}
+
 	var parentUUID *uuid.UUID
 	var parentPost *post.Post
 	if len(postForm.ParentId) > 0 {
@@ -1305,7 +1366,7 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 		if err != nil {
 			return nil, constants.ErrInvalidParentID.Format(postForm.ParentId, err)
 		}
-		parentPost, err = r.FindPostByPublicID(ctx, parentIDInt)
+		parentPost, err = r.findPostByPublicID(ctx, parentIDInt, author.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -1594,18 +1655,11 @@ func (r *PostRepository) createContentablePostInTransaction(ctx context.Context,
 	}
 	newPost.Hashtags = hashtagItems
 
-	if postForm.Extras != "" {
-		var extras any
-		if err := json.Unmarshal([]byte(postForm.Extras), &extras); err != nil {
-			return nil, err
-		}
-		extrasBytes, err := json.Marshal(extras)
-		if err != nil {
-			return nil, err
-		}
-		newPost.Extras = datatypes.JSON(extrasBytes)
-
+	extras, err := validatedPostExtras(values["extras"])
+	if err != nil {
+		return nil, err
 	}
+	newPost.Extras = extras
 
 	if postForm.Metadata != "" {
 		var metadata any
@@ -1670,7 +1724,7 @@ func (r *PostRepository) Vote(ctx context.Context, choiceID uuid.UUID, weight in
 			Where("poll_choices.id = ?", choiceID).
 			Where("posts.published = TRUE AND posts.deleted_at IS NULL").
 			Where("posts.post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-			Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+			Scopes(postVisibility(userID, "posts")).
 			Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "polls"}}).
 			Take(&selection).Error; err != nil {
 			return constants.ErrPollChoiceNotFound.Format(err)
@@ -1742,18 +1796,12 @@ func (r *PostRepository) Vote(ctx context.Context, choiceID uuid.UUID, weight in
 }
 
 func (r *PostRepository) FindPostByPublicID(ctx context.Context, id int64) (*post.Post, error) {
-	return r.findPostByPublicID(ctx, id, false)
+	return r.findPostByPublicID(ctx, id, uuid.Nil)
 }
 
-func (r *PostRepository) findPostByPublicID(ctx context.Context, id int64, includeUnpublished bool) (*post.Post, error) {
+func (r *PostRepository) findPostByPublicID(ctx context.Context, id int64, viewer uuid.UUID) (*post.Post, error) {
 	var p post.Post
-	query := r.db.WithContext(ctx).Where("public_id = ?", id)
-	if !includeUnpublished {
-		query = query.
-			Where("published = TRUE").
-			Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-			Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'")
-	}
+	query := visiblePosts(r.db.WithContext(ctx), viewer).Where("public_id = ?", id)
 	err := query.First(&p).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -1839,7 +1887,7 @@ func (r *PostRepository) Report(ctx context.Context, postId int64, kind string, 
 	err := r.db.WithContext(ctx).
 		Where("public_id = ? AND published = TRUE", postId).
 		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(authUser.ID, "posts")).
 		First(&reportedPost).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1860,7 +1908,7 @@ func (r *PostRepository) View(filters types.Filter) (bool, error) {
 		return false, constants.ErrUserUnauthorized
 	}
 
-	post, err := r.FindPostByPublicID(filters.Context, filters.PostID)
+	post, err := r.findPostByPublicID(filters.Context, filters.PostID, filters.AuthUser.ID)
 	if err != nil {
 		return false, err
 	}
@@ -2098,7 +2146,7 @@ func (r *PostRepository) Tip(ctx context.Context, postId int64, authUser *models
 			Where("public_id = ?", postId).
 			Where("published = TRUE").
 			Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-			Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+			Scopes(postVisibility(authUser.ID, "posts")).
 			First(&target).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return constants.ErrPostNotFound

@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"core/constants"
+	"core/models"
 	"core/models/post"
 	"core/models/sitemap"
 	"core/models/taxonomy"
@@ -27,6 +28,35 @@ func NewSitemapRepository(db *gorm.DB) *SitemapRepository {
 	return &SitemapRepository{db: db}
 }
 
+// Only use routes the web client can open without signing in. The queries
+// independently enforce public profile, post and media visibility.
+func sitemapPostURL(base string, kind post.PostKind, id int64) string {
+	if id <= 0 {
+		return ""
+	}
+	switch kind {
+	case post.PostKindPlace:
+		return fmt.Sprintf("%s/places/%d", strings.TrimRight(base, "/"), id)
+	case post.PostKindNews, post.PostKindPost, post.PostKindStatus, post.PostKindTimeline, post.PostKindGeneric, post.PostKindEvent, post.PostKindVideo:
+		return fmt.Sprintf("%s/status/%d", strings.TrimRight(base, "/"), id)
+	default:
+		return ""
+	}
+}
+
+// All feeds must link to records on the requested site. A place detail
+// corresponds to the same top-level place as the public directory.
+func sitemapEntryURL(base string, p *post.Post) string {
+	domain := models.GetDomainKind(base)
+	if domain == models.UnknownDomain || p.Domain != domain {
+		return ""
+	}
+	if p.PostKind == post.PostKindPlace && (p.ParentID != nil || p.ContentableType == nil || *p.ContentableType != string(post.PostKindPlace)) {
+		return ""
+	}
+	return sitemapPostURL(base, p.PostKind, p.PublicID)
+}
+
 func (r *SitemapRepository) GetSitemapPosts(
 	ctx context.Context,
 	limit int,
@@ -39,7 +69,7 @@ func (r *SitemapRepository) GetSitemapPosts(
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Order("updated_at DESC").
 		Limit(limit).
 		Offset(offset).
@@ -77,7 +107,7 @@ func (r *SitemapRepository) CountPublishedPosts(ctx context.Context) (int64, err
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Count(&count).Error
 
 	return count, err
@@ -93,7 +123,7 @@ func (r *SitemapRepository) GetLatestNewsPosts(ctx context.Context) ([]post.Post
 		Where("published = ?", true).
 		Where("deleted_at IS NULL").
 		Where("post_kind = ?", post.PostKindNews).
-		Where("COALESCE(NULLIF(audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("published_at >= ?", cutoff).
 		Order("published_at DESC").
 		Limit(1000).
@@ -121,12 +151,13 @@ func (r *SitemapRepository) BuildNewsSitemap(
 
 	for _, p := range posts {
 
-		if p.Slug == nil || p.PublishedAt == nil {
+		loc := sitemapEntryURL(baseURL, &p)
+		if loc == "" || p.Slug == nil || p.PublishedAt == nil {
 			continue
 		}
 
 		urlSet.URLs = append(urlSet.URLs, sitemap.NewsURL{
-			Loc: fmt.Sprintf("%s/%s/%s", baseURL, p.PostKind, *p.Slug),
+			Loc: loc,
 			News: sitemap.NewsMeta{
 				Publication: sitemap.Publication{
 					Name:     siteName,
@@ -164,8 +195,6 @@ func (r *SitemapRepository) GenerateSitemapIndex(baseURL string) (string, error)
 		Maps: []Sitemap{
 			{Loc: baseURL + "/sitemap-news.xml"},
 			{Loc: baseURL + "/sitemap-posts.xml"},
-			{Loc: baseURL + "/sitemap-pillars.xml"},
-			{Loc: baseURL + "/sitemap-clusters.xml"},
 			{Loc: baseURL + "/sitemap-images.xml"},
 			{Loc: baseURL + "/sitemap-videos.xml"},
 		},
@@ -197,11 +226,22 @@ func (r *SitemapRepository) BuildPostSitemap(
 
 	for _, p := range posts {
 
-		if p.Slug == nil || p.PublishedAt == nil {
+		loc := sitemapEntryURL(baseURL, &p)
+		if loc == "" {
 			continue
 		}
 
-		age := time.Since(*p.PublishedAt)
+		// Directory entries publish on creation and don't go through the
+		// moderation action that supplies PublishedAt. Their URL uses PublicID.
+		publishedAt := p.PublishedAt
+		if p.PostKind == post.PostKindPlace {
+			if publishedAt == nil {
+				publishedAt = &p.CreatedAt
+			}
+		} else if p.Slug == nil || publishedAt == nil {
+			continue
+		}
+		age := time.Since(*publishedAt)
 		priority := "0.6"
 
 		switch {
@@ -214,7 +254,7 @@ func (r *SitemapRepository) BuildPostSitemap(
 		}
 
 		urlSet.URLs = append(urlSet.URLs, sitemap.URL{
-			Loc:        fmt.Sprintf("%s/%s/%s", baseURL, p.PostKind, *p.Slug),
+			Loc:        loc,
 			LastMod:    p.UpdatedAt.UTC().Format(time.RFC3339),
 			Priority:   priority,
 			ChangeFreq: map[bool]string{true: "hourly", false: "daily"}[age <= 24*time.Hour],
@@ -294,7 +334,11 @@ func (r *SitemapRepository) GenerateNewsSitemap(
 	ctx context.Context,
 	baseURL string,
 ) ([]byte, error) {
-	return r.BuildNewsSitemap(ctx, baseURL, "Your Site", "tr")
+	name := "CoolVibes"
+	if models.GetDomainKind(baseURL) == models.KewlSwap {
+		name = "KewlSwap"
+	}
+	return r.BuildNewsSitemap(ctx, baseURL, name, "tr")
 }
 
 func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendURL string, apiURL string) ([]byte, error) {
@@ -307,10 +351,9 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 		Where("posts.published = ?", true).
 		Where("posts.deleted_at IS NULL").
 		Where("posts.post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEImagePrefix+"%").
-		Preload("Author").
 		Preload("Attachments").
 		Preload("Attachments.File").
 		Group("posts.id").
@@ -326,14 +369,18 @@ func (r *SitemapRepository) GenerateImageSitemap(ctx context.Context, frontendUR
 
 	for _, p := range posts {
 
+		loc := sitemapEntryURL(frontendURL, &p)
+		if loc == "" {
+			continue
+		}
 		for _, attachment := range p.Attachments {
-			if attachment == nil || attachment.File.ID == uuid.Nil {
+			if attachment == nil || !attachment.IsPublic || attachment.File.ID == uuid.Nil {
 				continue
 			}
 
 			if strings.HasPrefix(attachment.File.MimeType, constants.MIMEImagePrefix) && attachment.File.StoragePath != "" {
 				urlSet.URLs = append(urlSet.URLs, sitemap.ImageURLItem{
-					Loc: fmt.Sprintf("%s/%s/%s/%d", frontendURL, p.Author.UserName, p.PostKind, p.PublicID),
+					Loc: loc,
 					Images: []sitemap.ImageEntry{
 						{
 							Loc:   apiURL + "/" + strings.TrimPrefix(attachment.File.StoragePath, "./"),
@@ -364,11 +411,10 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 		Where("posts.published = ?", true).
 		Where("posts.deleted_at IS NULL").
 		Where("posts.post_kind NOT IN ?", []string{"chat", "message"}).
-		Where("COALESCE(NULLIF(posts.audience, ''), 'public') = 'public'").
+		Scopes(postVisibility(uuid.Nil, "posts")).
 		Where("medias.is_public = TRUE").
 		Where("file_metadata.mime_type LIKE ?", constants.MIMEVideoPrefix+"%").
 		Preload("Attachments.File").
-		Preload("Author").
 		Group("posts.id").
 		Find(&posts).Error
 
@@ -387,8 +433,12 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 			continue
 		}
 
+		loc := sitemapEntryURL(frontendURL, &p)
+		if loc == "" {
+			continue
+		}
 		for _, attachment := range p.Attachments {
-			if attachment == nil || attachment.File.ID == uuid.Nil {
+			if attachment == nil || !attachment.IsPublic || attachment.File.ID == uuid.Nil {
 				continue
 			}
 
@@ -405,7 +455,7 @@ func (r *SitemapRepository) GenerateVideoSitemap(ctx context.Context, frontendUR
 				}
 
 				urlSet.URLs = append(urlSet.URLs, sitemap.VideoURLItem{
-					Loc:    fmt.Sprintf("%s/%s/%s/%d", frontendURL, p.Author.UserName, p.PostKind, p.PublicID),
+					Loc:    loc,
 					Videos: []sitemap.VideoMeta{videoMeta},
 				})
 

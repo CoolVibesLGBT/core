@@ -6,13 +6,11 @@ import (
 	"gorm.io/gorm"
 )
 
-func postTreeVisibility(db *gorm.DB, includeUnpublished bool) *gorm.DB {
+func postTreeVisibility(db *gorm.DB, includeUnpublished bool, viewer uuid.UUID) *gorm.DB {
 	if includeUnpublished {
 		return db
 	}
-	return db.Where("published = ?", true).
-		Where("post_kind NOT IN ?", []post.PostKind{post.PostKindChat, post.PostKindMessage}).
-		Where(repositorySubquery(db).Where(map[string]any{"audience": nil}).Or(map[string]any{"audience": ""}).Or(map[string]any{"audience": "public"}))
+	return visiblePosts(db, viewer)
 }
 
 // postTreeIDs walks descendants breadth-first in bounded GORM queries
@@ -20,9 +18,9 @@ func postTreeVisibility(db *gorm.DB, includeUnpublished bool) *gorm.DB {
 // book-keeping, not a guard against bad data: a post's parent is always an
 // already-existing post at write time and parent_id is never rewritten
 // after creation, so the tree cannot contain a cycle.
-func postTreeIDs(db, rootQuery *gorm.DB, includeUnpublished bool) ([]uuid.UUID, error) {
+func postTreeIDs(db, rootQuery *gorm.DB, includeUnpublished bool, viewer uuid.UUID) ([]uuid.UUID, error) {
 	var roots []uuid.UUID
-	if err := postTreeVisibility(rootQuery, includeUnpublished).Pluck("id", &roots).Error; err != nil {
+	if err := postTreeVisibility(rootQuery, includeUnpublished, viewer).Pluck("id", &roots).Error; err != nil {
 		return nil, err
 	}
 	ids := make([]uuid.UUID, 0, len(roots))
@@ -44,7 +42,7 @@ func postTreeIDs(db, rootQuery *gorm.DB, includeUnpublished bool) ([]uuid.UUID, 
 		for start := 0; start < len(parents); start += 200 {
 			end := min(start+200, len(parents))
 			var children []uuid.UUID
-			q := postTreeVisibility(db.Model(&post.Post{}), includeUnpublished).Where("parent_id IN ?", parents[start:end])
+			q := postTreeVisibility(db.Model(&post.Post{}), includeUnpublished, viewer).Where("parent_id IN ?", parents[start:end])
 			if err := q.Pluck("id", &children).Error; err != nil {
 				return nil, err
 			}

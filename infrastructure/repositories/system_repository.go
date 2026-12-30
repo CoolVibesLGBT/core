@@ -9,10 +9,14 @@ import (
 	eventkinds "core/models/post/payloads"
 	"encoding/json"
 	"errors"
+	"hash/crc32"
+	"slices"
+	"strconv"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SystemRepository struct {
@@ -24,9 +28,13 @@ func NewSystemRepository(db *gorm.DB) *SystemRepository {
 }
 
 func (r *SystemRepository) GetPreferences(ctx context.Context) (models.PreferencesData, error) {
-	var preferences models.PreferencesData
-	err := r.db.WithContext(ctx).Model(&models.Preferences{}).Select("data").First(&preferences).Error
-	return preferences, err
+	return preferenceCatalog(r.db.WithContext(ctx))
+}
+
+func preferenceCatalog(db *gorm.DB) (models.PreferencesData, error) {
+	var row models.Preferences
+	err := db.Select("data").First(&row).Error
+	return row.Data, err
 }
 
 func (r *SystemRepository) GetEventKinds(ctx context.Context) ([]eventkinds.EventKind, error) {
@@ -49,45 +57,82 @@ func (r *SystemRepository) GetVapidPublicKey(ctx context.Context) (string, error
 	return key.PublicKey, nil
 }
 
+// A browser endpoint belongs to one current session. Serialize the first
+// registration as well as changes of account, and lock users in UUID order.
 func (r *SystemRepository) SaveVapidSubscription(ctx context.Context, userID uuid.UUID, newSub models.Subscription) error {
-	var user models.User
-	if err := r.db.WithContext(ctx).First(&user, "id = ?", userID).Error; err != nil {
-		return err
+	if userID == uuid.Nil || newSub.SessionKey == "" || newSub.Endpoint == "" {
+		return ports.ErrNotFound
 	}
-
-	items, err := helpers.DecodeJSONItems(user.Subscriptions)
-	if err != nil {
-		items = nil
-	}
-
-	exists := false
-	for _, item := range items {
-		var sub models.Subscription
-		if err := json.Unmarshal(item, &sub); err != nil {
-			continue
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Bound the number of lock records and keep endpoint URLs out of them.
+		shard := crc32.ChecksumIEEE([]byte(newSub.Endpoint)) % 1024
+		if err := lockTransactionResource(tx, "push:"+strconv.Itoa(int(shard))).Error; err != nil {
+			return err
 		}
-		if sub.Endpoint == newSub.Endpoint {
-			exists = true
-			break
-		}
-	}
-
-	if !exists {
-		rawNewSub, err := json.Marshal(newSub)
+		filter, err := json.Marshal([]map[string]string{{"endpoint": newSub.Endpoint}})
 		if err != nil {
 			return err
 		}
-		items = append(items, rawNewSub)
-	}
+		var users []models.User
+		if err := tx.Select("id", "subscriptions", "mute_push_notifications").Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? OR subscriptions @> ?::jsonb OR subscriptions ->> 'endpoint' = ?", userID, string(filter), newSub.Endpoint).
+			Order("id").Find(&users).Error; err != nil {
+			return err
+		}
+		// Logout takes the same row lock before invalidating this session.
+		var revoked int64
+		if err := tx.Model(&models.RevokedSession{}).Where("session_key = ?", newSub.SessionKey).Count(&revoked).Error; err != nil {
+			return err
+		}
+		if revoked != 0 {
+			return ports.ErrNotFound
+		}
+		found := false
+		for _, user := range users {
+			mine := user.ID == userID
+			if mine && user.MutePushNotifications {
+				return ports.ErrNotFound
+			}
+			found = found || mine
+			subscriptions, err := decodePushSubscriptions(user.Subscriptions)
+			if err != nil {
+				return err
+			}
+			next := subscriptionsForEndpoint(subscriptions, newSub, mine)
+			if slices.Equal(next, subscriptions) {
+				continue
+			}
+			if err := storeSubscriptions(tx, user.ID, next); err != nil {
+				return err
+			}
+		}
+		if !found {
+			return ports.ErrNotFound
+		}
+		return nil
+	})
+}
 
-	subsJSON, err := json.Marshal(items)
+func subscriptionsForEndpoint(existing []models.Subscription, current models.Subscription, mine bool) []models.Subscription {
+	next := make([]models.Subscription, 0, len(existing)+1)
+	for _, sub := range existing {
+		if sub.Endpoint == current.Endpoint || (mine && sub.SessionKey == current.SessionKey) {
+			continue
+		}
+		next = append(next, sub)
+	}
+	if mine {
+		next = append(next, current)
+	}
+	return next
+}
+
+func storeSubscriptions(tx *gorm.DB, userID uuid.UUID, subscriptions []models.Subscription) error {
+	raw, err := json.Marshal(subscriptions)
 	if err != nil {
 		return err
 	}
-
-	return r.db.WithContext(ctx).Model(&models.User{}).
-		Where("id = ?", userID).
-		Update("subscriptions", datatypes.JSON(subsJSON)).Error
+	return tx.Model(&models.User{}).Where("id = ?", userID).UpdateColumn("subscriptions", datatypes.JSON(raw)).Error
 }
 
 func (r *SystemRepository) GetPaymentMethod(ctx context.Context) (*payment.PaymentMethod, error) {

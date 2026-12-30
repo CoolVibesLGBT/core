@@ -106,12 +106,9 @@ func TestFriendshipBlockAndNotificationFailureAreAtomicIntegration(t *testing.T)
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("friendship restored after unblock=%+v %v", rows, err)
 	}
-	if err := db.Exec("DROP TABLE notification_deliveries").Error; err != nil {
-		t.Fatal(err)
-	}
-	if _, err := friends.RequestFriendship(ctx, first.ID, second.PublicID); err == nil {
-		t.Fatal("request committed without its notification")
-	}
+	rejectNotificationDeliveries(t, db)
+	_, err = friends.RequestFriendship(ctx, first.ID, second.PublicID)
+	requireDeliveryRejection(t, err)
 	var stored models.EngagementDetail
 	if err := db.First(&stored, "kind = ? AND details->>'public_id' = ?", models.EngagementKindFriendship, strconv.FormatInt(record.PublicID, 10)).Error; err != nil {
 		t.Fatal(err)

@@ -30,8 +30,8 @@ func TestLocationOwnerIndexDefinitionIsUniqueAndSoftDeleteAware(t *testing.T) {
 
 func TestDiscoveryIndexesIncludeSharedSpatialAndUserCursorIndexes(t *testing.T) {
 	definitions := discoveryIndexDefinitions()
-	if len(definitions) != 2 {
-		t.Fatalf("discovery index count = %d, want 2", len(definitions))
+	if len(definitions) != 3 {
+		t.Fatalf("discovery index count = %d, want 3", len(definitions))
 	}
 
 	spatial := definitions[0]
@@ -42,6 +42,12 @@ func TestDiscoveryIndexesIncludeSharedSpatialAndUserCursorIndexes(t *testing.T) 
 		t.Fatalf("unexpected spatial discovery predicate: %#v", spatial)
 	}
 
+	grid := definitions[2]
+	if grid.Using != "gist" || grid.Name != "idx_locations_user_discovery_grid_gist" || grid.Table != "locations" ||
+		strings.Join(grid.Columns, ",") != "(ST_SnapToGrid(location_point::geometry, 0.01)::geography)" ||
+		grid.Condition != "contentable_type = 'user' AND deleted_at IS NULL AND location_point IS NOT NULL" {
+		t.Fatalf("unexpected profile grid index: %#v", grid)
+	}
 	users := definitions[1]
 	if users.Name != "idx_users_active_domain_public_id" || strings.Join(users.Columns, ",") != "domain,public_id" {
 		t.Fatalf("unexpected user discovery index: %#v", users)

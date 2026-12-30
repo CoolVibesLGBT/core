@@ -9,6 +9,7 @@ import (
 )
 
 var (
+	ErrMinimumAge                   = errors.New("you must be at least 18 years old")
 	ErrInvalidBirthDate             = errors.New("invalid birth date")
 	ErrFutureBirthDate              = errors.New("birth date cannot be in the future")
 	ErrInvalidLatitude              = errors.New("invalid latitude")
@@ -80,6 +81,9 @@ func ValidatePasswordChange(currentPassword, newPassword, confirmation string) (
 	if newPassword == "" || newPassword != confirmation {
 		return false, ErrPasswordConfirmationMismatch
 	}
+	if err := ValidateNewPassword(newPassword); err != nil {
+		return false, err
+	}
 	return true, nil
 }
 
@@ -120,7 +124,37 @@ func ParseBirthDate(input string, now time.Time) (*time.Time, error) {
 	if birthDate.After(now) {
 		return nil, ErrFutureBirthDate
 	}
+	if !MeetsMinimumAge(&birthDate, now) {
+		return nil, ErrMinimumAge
+	}
 	return &birthDate, nil
+}
+
+// Birth dates are calendar dates. Do not shift a stored date into the day
+// before someone's birthday when the database has a different time zone.
+func MeetsMinimumAge(birth *time.Time, now time.Time) bool {
+	if birth == nil {
+		return true
+	}
+	return !time.Date(birth.Year()+18, birth.Month(), birth.Day(), 0, 0, 0, 0, time.UTC).After(now.UTC())
+}
+
+func PublicAge(birth *time.Time, now time.Time) int {
+	if birth == nil || !MeetsMinimumAge(birth, now) {
+		return 0
+	}
+	now = now.UTC()
+	age := now.Year() - birth.Year()
+	if now.Month() < birth.Month() || (now.Month() == birth.Month() && now.Day() < birth.Day()) {
+		age--
+	}
+	return age
+}
+
+func LatestAdultBirthDate(now time.Time) time.Time {
+	now = now.UTC()
+	day := min(now.Day(), time.Date(now.Year()-18, now.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day())
+	return time.Date(now.Year()-18, now.Month(), day, 0, 0, 0, 0, time.UTC)
 }
 
 func NewCoordinates(lat, lon float64) (Coordinates, error) {

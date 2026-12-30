@@ -17,23 +17,35 @@ type CountryResponse struct {
 	Name string `json:"name"`
 }
 
+// RegistrationCaptcha contains only the public client configuration.
+type RegistrationCaptcha struct {
+	Enabled bool   `json:"enabled"`
+	SiteKey string `json:"site_key,omitempty"`
+}
+
 type InitialData struct {
-	VapidPubicKey string                                `json:"vapid_public_key"`
-	Preferences   models.PreferencesData                `json:"preferences"`
-	EventKinds    []eventkinds.EventKind                `json:"event_kinds"`
-	ReportKinds   []models.ReportKind                   `json:"report_kinds"`
-	Countries     map[string]CountryResponse            `json:"countries"`
-	Languages     map[string]constants.LanguageResponse `json:"languages"`
-	CheckInTags   []models.CheckInTag                   `json:"checkin_tag_types"`
-	Status        string                                `json:"status"`
+	RegistrationCaptcha RegistrationCaptcha                   `json:"registration_captcha"`
+	VapidPubicKey       string                                `json:"vapid_public_key"`
+	Preferences         models.PreferencesData                `json:"preferences"`
+	EventKinds          []eventkinds.EventKind                `json:"event_kinds"`
+	ReportKinds         []models.ReportKind                   `json:"report_kinds"`
+	Countries           map[string]CountryResponse            `json:"countries"`
+	Languages           map[string]constants.LanguageResponse `json:"languages"`
+	CheckInTags         []models.CheckInTag                   `json:"checkin_tag_types"`
+	Status              string                                `json:"status"`
 }
 
 type SystemService struct {
-	repo ports.SystemRepository
+	repo    ports.SystemRepository
+	captcha RegistrationCaptcha
 }
 
 func NewSystemService(repo ports.SystemRepository) *SystemService {
-	return &SystemService{repo: repo}
+	return NewSystemServiceWithCaptcha(repo, RegistrationCaptcha{})
+}
+
+func NewSystemServiceWithCaptcha(repo ports.SystemRepository, captcha RegistrationCaptcha) *SystemService {
+	return &SystemService{repo: repo, captcha: captcha}
 }
 
 func (s *SystemService) InitialSync(ctx context.Context) (InitialData, error) {
@@ -58,8 +70,9 @@ func (s *SystemService) InitialSync(ctx context.Context) (InitialData, error) {
 	}
 
 	return InitialData{
-		VapidPubicKey: vapidPublicKey,
-		Preferences:   preferences,
+		RegistrationCaptcha: s.captcha,
+		VapidPubicKey:       vapidPublicKey,
+		Preferences:         preferences,
 		Countries: map[string]CountryResponse{
 			"TR": {Code: "TR", Name: "Turkey"},
 			"US": {Code: "US", Name: "United States"},

@@ -164,8 +164,8 @@ func TestFollowAndUnfollowSetStateIdempotently(t *testing.T) {
 	if len(events.events) != 1 {
 		t.Fatalf("repeated Follow() published %d events; want 1", len(events.events))
 	}
-	if len(notifications.sent) != 2 {
-		t.Fatalf("repeated Follow() sent %d notifications; want 2 from the first transition", len(notifications.sent))
+	if len(notifications.sent) != 1 || notifications.sent[0] != "follow" || notifications.recipients[0] != 2 {
+		t.Fatalf("expected one follow for the followee, got %v for %v", notifications.sent, notifications.recipients)
 	}
 	assertInteractionEvent(t, events.events[0], domainuser.InteractionFollow, true)
 
@@ -181,8 +181,8 @@ func TestFollowAndUnfollowSetStateIdempotently(t *testing.T) {
 	if len(events.events) != 2 {
 		t.Fatalf("repeated Unfollow() left %d events; want 2 total", len(events.events))
 	}
-	if len(notifications.sent) != 4 {
-		t.Fatalf("repeated Unfollow() left %d notifications; want 4 total", len(notifications.sent))
+	if len(notifications.sent) != 2 || notifications.sent[1] != "unfollow" || notifications.recipients[1] != 2 {
+		t.Fatalf("expected one additional unfollow for the followee, got %v for %v", notifications.sent, notifications.recipients)
 	}
 	assertInteractionEvent(t, events.events[1], domainuser.InteractionFollow, false)
 }
@@ -677,7 +677,7 @@ func TestProfileMediaUpdatesReloadPersistedUserBeforeSave(t *testing.T) {
 func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 	authUser := models.User{ID: uuid.New(), PublicID: 10}
 	nextCursor := int64(100)
-	notificationCursor := time.Now().UTC()
+	notificationCursor := types.MatchListCursor{OccurredAt: time.Now().UTC(), DetailID: uuid.New()}
 	distance := 20.5
 	userRepo := &fakeUserRepository{
 		usersStartingWith:   []models.User{{ID: uuid.New(), UserName: "ali"}},
@@ -715,7 +715,7 @@ func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 	}
 
 	notifications, next, err := service.FetchUserNotifications(context.Background(), &authUser, nil, 3)
-	if err != nil || len(notifications) != 1 || next == nil || !next.Equal(notificationCursor) {
+	if err != nil || len(notifications) != 1 || next == nil || *next != notificationCursor {
 		t.Fatalf("FetchUserNotifications() = %#v, %v, %v", notifications, next, err)
 	}
 
@@ -724,7 +724,7 @@ func TestUserServiceSimpleRepositoryDelegates(t *testing.T) {
 		t.Fatalf("FetchUserEngagements() = %#v, %v", engagements, err)
 	}
 
-	checkin, err := service.CheckIn(context.Background(), nil, nil, &authUser, post.PostKindCheckIn)
+	checkin, err := service.CheckIn(context.Background(), map[string][]string{"lat": {"0"}, "lng": {"0"}}, nil, &authUser, post.PostKindCheckIn)
 	if err != nil || checkin.PostKind != string(post.PostKindCheckIn) {
 		t.Fatalf("CheckIn() = %#v, %v", checkin, err)
 	}

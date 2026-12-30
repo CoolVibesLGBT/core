@@ -5,6 +5,7 @@ import (
 	"context"
 	"core/constants"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -34,10 +35,7 @@ func NewGoogleCaptchaVerifier(secret string, client *http.Client) *CaptchaVerifi
 
 func (v *CaptchaVerifier) VerifyCaptcha(ctx context.Context, response string) (bool, error) {
 	response = strings.TrimSpace(response)
-	if response == constants.APPLICATION_NAME {
-		return true, nil
-	}
-	if response == "" || v.secret == "" {
+	if response == "" || response == constants.APPLICATION_NAME || len(response) > 8192 || v.secret == "" {
 		return false, nil
 	}
 
@@ -54,7 +52,14 @@ func (v *CaptchaVerifier) VerifyCaptcha(ctx context.Context, response string) (b
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return false, errors.New("verification provider unavailable")
+	}
+	const maxResponse = 64 << 10
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
+	if len(body) > maxResponse {
+		return false, errors.New("unexpected verification response")
+	}
 	if err != nil {
 		return false, err
 	}

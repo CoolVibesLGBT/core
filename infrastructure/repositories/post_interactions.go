@@ -6,6 +6,8 @@ import (
 	domainuser "core/domain/user"
 	"core/models"
 	"core/models/notifications"
+	"core/models/post"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -25,8 +27,13 @@ func (r *PostRepository) togglePostInteraction(filters types.Filter, kind models
 		defer fallbackEngagementViewLock.Unlock()
 	}
 	return r.db.WithContext(filters.Context).Transaction(func(tx *gorm.DB) error {
-		p, err := (&PostRepository{db: tx}).FindPostByPublicID(filters.Context, filters.PostID)
-		if err != nil {
+		var p post.Post
+		// Only read the IDs required to acquire the locks. Keep the existing
+		// blocked-interaction error while evaluating privacy under those locks.
+		if err := tx.Select("id", "author_id", "public_id").Where("public_id = ?", filters.PostID).Take(&p).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return constants.ErrPostPublicIDNotFound.Format(filters.PostID)
+			}
 			return err
 		}
 		actor := filters.AuthUser.ID
@@ -37,6 +44,13 @@ func (r *PostRepository) togglePostInteraction(filters types.Filter, kind models
 			if err := ensureSocialInteractionAllowed(tx, actor, p.AuthorID, domainuser.InteractionFollow); err != nil {
 				return err
 			}
+		}
+		var count int64
+		if err := visiblePosts(tx, actor).Where("posts.id = ?", p.ID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return constants.ErrPostPublicIDNotFound.Format(filters.PostID)
 		}
 		if err := lockViewAggregate(tx, engagementAggregateLockKey(models.EngagementContentableTypePost, p.ID)).Error; err != nil {
 			return err

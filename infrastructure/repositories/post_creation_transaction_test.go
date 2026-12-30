@@ -1,9 +1,11 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	upload "core/adapters/media"
 	domainmedia "core/domain/media"
+	"core/infrastructure/storage"
 	"database/sql"
 	"errors"
 	"io/fs"
@@ -397,5 +399,80 @@ func TestRemoveStoredUploadRefusesOutsidePath(t *testing.T) {
 	}
 	if _, statErr := os.Stat(outside); statErr != nil {
 		t.Fatalf("outside file was removed: %v", statErr)
+	}
+}
+
+func TestS3PostAndStoryUploads(t *testing.T) {
+	endpoint := os.Getenv("S3_TEST_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("set S3_TEST_ENDPOINT to run against MinIO or S3")
+	}
+	t.Setenv("S3_ENDPOINT", endpoint)
+	t.Setenv("S3_BUCKET", os.Getenv("S3_TEST_BUCKET"))
+	t.Setenv("S3_ACCESS_KEY", os.Getenv("S3_TEST_ACCESS_KEY"))
+	t.Setenv("S3_SECRET_KEY", os.Getenv("S3_TEST_SECRET_KEY"))
+	t.Setenv("S3_REGION", "us-east-1")
+	t.Chdir(t.TempDir())
+	client, err := storage.FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		kind post.PostKind
+		role media.MediaRole
+	}{
+		{post.PostKindStatus, media.RolePost},
+		{post.PostKindStory, media.RoleStory},
+	} {
+		t.Run(string(test.kind), func(t *testing.T) {
+			tx := &recordingTransaction{}
+			repo := newPostCreationRepository(t, newRecordingPostCreationDB(t, &recordingTransactionPool{tx: tx}))
+			upload := privatePhotoPNG(t)
+			created, err := repo.CreateContentablePost(context.Background(), map[string][]string{"title": {"S3 image"}, "audience": {"public"}}, []*domainmedia.UploadedFile{upload}, postCreationAuthor(), string(test.kind), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(created.Attachments) != 1 {
+				t.Fatalf("expected one attachment, got %d", len(created.Attachments))
+			}
+			attachment := created.Attachments[0]
+			if !storage.IsRemote(attachment.File.StoragePath) || attachment.Role != test.role {
+				t.Fatalf("unexpected attachment storage or role: %s, %s", attachment.File.StoragePath, attachment.Role)
+			}
+			t.Cleanup(func() {
+				if err := removeStoredUpload(attachment.File.StoragePath); err != nil {
+					t.Error(err)
+				}
+			})
+			var original bytes.Buffer
+			if err := client.Download(context.Background(), attachment.File.StoragePath, &original); err != nil {
+				t.Fatal(err)
+			}
+			if int64(original.Len()) != upload.Size {
+				t.Fatalf("original size = %d, want %d", original.Len(), upload.Size)
+			}
+			variants, _, _, err := repo.mediaRepo.processMediaVariants(attachment)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, variant := range []string{variants.Image.Icon.URL, variants.Image.Thumbnail.URL, variants.Image.Small.URL, variants.Image.Medium.URL, variants.Image.Large.URL} {
+				remote := "." + variant
+				t.Cleanup(func() {
+					if err := removeStoredUpload(remote); err != nil {
+						t.Error(err)
+					}
+				})
+				var data bytes.Buffer
+				if err := client.Download(context.Background(), remote, &data); err != nil {
+					t.Fatal(err)
+				}
+				if data.Len() == 0 {
+					t.Fatal("empty image variant")
+				}
+			}
+			if files := storedUploadFiles(t); len(files) != 0 {
+				t.Fatalf("local stored files: %v", files)
+			}
+		})
 	}
 }

@@ -96,10 +96,10 @@ func OpenAPISpec() map[string]any {
 			),
 		},
 		"/webhook/gateway/stripe/thin": map[string]any{
-			"post": operation("Webhooks", "Stripe thin webhook", "Receives Stripe thin event payloads.", nil, jsonBody("StripeThinWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
+			"post": operation("Webhooks", "Stripe thin webhook", "Requires Stripe-Signature and the thin destination secret. Refreshes current subscription state.", nil, jsonBody("StripeThinWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
 		},
 		"/webhook/gateway/stripe/snapshot": map[string]any{
-			"post": operation("Webhooks", "Stripe snapshot webhook", "Receives Stripe snapshot event payloads.", nil, jsonBody("StripeSnapshotWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
+			"post": operation("Webhooks", "Stripe snapshot webhook", "Requires Stripe-Signature and the snapshot destination secret. Refreshes current subscription state.", nil, jsonBody("StripeSnapshotWebhook", map[string]any{"type": "object", "additionalProperties": true}), AuthNone, false, 200),
 		},
 		"/sitemap.xml":            sitemapOperation("Sitemap index"),
 		"/sitemap-posts.xml":      sitemapOperation("Post sitemap"),

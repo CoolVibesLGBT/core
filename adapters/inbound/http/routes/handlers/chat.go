@@ -49,7 +49,7 @@ func HandleSendTypingEvent(s ports.ChatUseCase) fiber.Handler {
 		// service call
 		err = s.SendTypingEvent(chatId, authUser, true)
 		if err != nil {
-			if errors.Is(err, chatmodel.ErrNotParticipant) {
+			if errors.Is(err, chatmodel.ErrNotParticipant) || errors.Is(err, chatmodel.ErrPermissionDenied) {
 				return utils.SendError(c, fiber.StatusForbidden, constants.ErrPermissionDenied)
 			}
 			return c.Status(fiber.StatusInternalServerError).SendString("Failed to send typing event")
@@ -91,7 +91,7 @@ func HandleSendMessage(s ports.ChatUseCase) fiber.Handler {
 			if errors.Is(err, chatmodel.ErrEmptyMessage) || errors.Is(err, chatmodel.ErrInvalidViewOnce) || errors.Is(err, chatmodel.ErrInvalidEmoticon) || errors.Is(err, chatmodel.ErrInvalidReply) {
 				return utils.SendErrorWithMessage(c, fiber.StatusBadRequest, constants.ErrInvalidInput, err.Error())
 			}
-			if errors.Is(err, chatmodel.ErrNotParticipant) {
+			if errors.Is(err, chatmodel.ErrNotParticipant) || errors.Is(err, chatmodel.ErrPermissionDenied) {
 				return utils.SendErrorWithMessage(c, fiber.StatusForbidden, constants.ErrPermissionDenied, err.Error())
 			}
 			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrInternalServer)
@@ -414,7 +414,7 @@ func HandleGetMessagesByChatID(s ports.ChatUseCase) fiber.Handler {
 
 		messages, nextCursor, err := s.FetchChatMessages(c.Context(), authUser.ID, chatID, cursor, limit)
 		if err != nil {
-			if errors.Is(err, chatmodel.ErrNotParticipant) {
+			if errors.Is(err, chatmodel.ErrNotParticipant) || errors.Is(err, chatmodel.ErrPermissionDenied) {
 				return utils.SendError(c, fiber.StatusForbidden, constants.ErrPermissionDenied)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -839,7 +839,7 @@ func HandleFetchScheduledMessages(service ports.ChatScheduledMessages) fiber.Han
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidChatID)
 		}
 		messages, err := service.FetchScheduledMessages(c.Context(), authUser.ID, chatID)
-		if errors.Is(err, chatmodel.ErrNotParticipant) {
+		if errors.Is(err, chatmodel.ErrNotParticipant) || errors.Is(err, chatmodel.ErrPermissionDenied) {
 			return utils.SendError(c, fiber.StatusForbidden, constants.ErrPermissionDenied)
 		}
 		if err != nil {

@@ -3,7 +3,6 @@ package types
 import (
 	"encoding/json"
 	"strconv"
-	"time"
 )
 
 // SnowflakeID keeps 64-bit public identifiers lossless for JavaScript clients.
@@ -34,14 +33,15 @@ func (id *SnowflakeID) UnmarshalJSON(data []byte) error {
 // Sensitive persistence fields (balance, role, preferences, storage path,
 // internal user UUID and account timestamps) never cross the application port.
 type NearbyUser struct {
-	PublicID    SnowflakeID      `json:"public_id"`
-	UserName    string           `json:"username"`
-	DisplayName string           `json:"displayname"`
-	DateOfBirth *time.Time       `json:"date_of_birth,omitempty"`
-	IsOnline    bool             `json:"is_online"`
-	IsPremium   bool             `json:"is_premium"`
-	Location    *NearbyLocation  `json:"location,omitempty"`
-	Avatar      *NearbyUserMedia `json:"avatar,omitempty"`
+	ViewerReaction string           `json:"viewer_reaction,omitempty"`
+	PublicID       SnowflakeID      `json:"public_id"`
+	UserName       string           `json:"username"`
+	DisplayName    string           `json:"displayname"`
+	Age            int              `json:"age,omitempty"`
+	IsOnline       bool             `json:"is_online"`
+	IsPremium      bool             `json:"is_premium"`
+	Location       *NearbyLocation  `json:"location,omitempty"`
+	Avatar         *NearbyUserMedia `json:"avatar,omitempty"`
 }
 
 type NearbyLocation struct {

@@ -1,0 +1,1629 @@
+{
+  "generator": "built-in image_gen",
+  "display_size": 256,
+  "transparent": true,
+  "source_size": 512,
+  "variants": [
+    512,
+    256
+  ],
+  "summary": {
+    "512": {
+      "count": 84,
+      "total_bytes": 3033286,
+      "mean_bytes": 36111,
+      "max_bytes": 49339
+    },
+    "256": {
+      "count": 84,
+      "total_bytes": 1382967,
+      "mean_bytes": 16464,
+      "max_bytes": 21754
+    }
+  },
+  "icons": [
+    {
+      "tag": "has_place",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/has_place.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39879,
+          "sha256": "b35259494d54894b61a6b31681aa470562d002c25f95915810bec02278a54d9d"
+        },
+        "256": {
+          "src": "/static/checkin/256/has_place.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18502,
+          "sha256": "4b7d30790f08d41ffc0488a064b2d0dbcebca25e6132a1bf5a5e83cd2ffd5576"
+        }
+      }
+    },
+    {
+      "tag": "has_vehicle",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/has_vehicle.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 33714,
+          "sha256": "ce6d9a4014b53541c399ef2a22262f675d69d233cd10c2cd4ed604c01b49b3a5"
+        },
+        "256": {
+          "src": "/static/checkin/256/has_vehicle.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14946,
+          "sha256": "7d453729e3bf24649bfa14f4958869bfbb57c5d8941afe6fc4108ef749a8f64d"
+        }
+      }
+    },
+    {
+      "tag": "owns_home",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/owns_home.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 30684,
+          "sha256": "177ae17306339e10922374572781e2851d4a7ec7f11f97f7d8ee95de120156f2"
+        },
+        "256": {
+          "src": "/static/checkin/256/owns_home.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14107,
+          "sha256": "1c729a72733d0405a19e283a73607d15c7ec4db0700ec9bd6a2479c64aac7075"
+        }
+      }
+    },
+    {
+      "tag": "has_money",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/has_money.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42007,
+          "sha256": "85e1f2aacf2ad5f97027c754d1831f0b2c97c6fc67d8324e88a4a222a75d9479"
+        },
+        "256": {
+          "src": "/static/checkin/256/has_money.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18656,
+          "sha256": "fffd2378f74aa52967c858d2f5e4af6481e99777bc333881f6a38bf913069324"
+        }
+      }
+    },
+    {
+      "tag": "seeking_love",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/seeking_love.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39121,
+          "sha256": "0a39ddc7dcb8fba786b1986a09ae879a30483ecba59e3b7babb3cb3da864cc70"
+        },
+        "256": {
+          "src": "/static/checkin/256/seeking_love.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18007,
+          "sha256": "c37c14968f1cb689bca051e3f1d71ec10b07c6fe985e124a935c7e8e23184a6e"
+        }
+      }
+    },
+    {
+      "tag": "seeking_fun",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/seeking_fun.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40473,
+          "sha256": "f99fec582e3a3d553bf9b788b5d8ce9181ca70a4fff1d9d4d04d8cc6355a3f07"
+        },
+        "256": {
+          "src": "/static/checkin/256/seeking_fun.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18518,
+          "sha256": "a85217cae40111b82e8093b1764be8e4eb136b1c3272cd98124ea1ba2fdc4205"
+        }
+      }
+    },
+    {
+      "tag": "seeking_chat",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/seeking_chat.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 37372,
+          "sha256": "e73ab84d8f0efd2e32c0263ff5398d5448e5750ab252db75450a7836b2a18101"
+        },
+        "256": {
+          "src": "/static/checkin/256/seeking_chat.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17179,
+          "sha256": "ef764bb8e792c46aab7dcb1b66a64540fc2a115d1633356d34cfeb9203889e0b"
+        }
+      }
+    },
+    {
+      "tag": "paid_meeting",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/paid_meeting.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40487,
+          "sha256": "0f7ca007a5a68b895b553b2a62d4cead623101be8c9a7cb8fae28d9c2dab0d92"
+        },
+        "256": {
+          "src": "/static/checkin/256/paid_meeting.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18498,
+          "sha256": "9dacef7ddb7e790300548d42d4198e9258d905bf08c388244951c16469b29c8a"
+        }
+      }
+    },
+    {
+      "tag": "available_now",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/available_now.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29022,
+          "sha256": "988ae4d75c0f32af479e1d22d90401c24cb470869be51dffe5e63bb7fdc14933"
+        },
+        "256": {
+          "src": "/static/checkin/256/available_now.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13440,
+          "sha256": "d8399de1bbc4d5e38ef64d21c734141b886538c7b899c79ccf60dd8c7dbae5cd"
+        }
+      }
+    },
+    {
+      "tag": "night_only",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/night_only.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 32429,
+          "sha256": "e16cc78724f32698d0cc5d098a9302413cf868b0227bd6d63d765c3162db2954"
+        },
+        "256": {
+          "src": "/static/checkin/256/night_only.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14884,
+          "sha256": "5b909184de7778d8dc5edb2262e6e888444ee9ead162244464917e6bd7ccb2ec"
+        }
+      }
+    },
+    {
+      "tag": "clean_hygienic",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/clean_hygienic.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 26546,
+          "sha256": "de7ad20ff4e5193b817d362167bf32295680f8b122cb7b28478c46d8338f7099"
+        },
+        "256": {
+          "src": "/static/checkin/256/clean_hygienic.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 12266,
+          "sha256": "0e7d4f1971dd24e401abfd310dadfdb1a1830027fb70b10cacebda838d36e9a4"
+        }
+      }
+    },
+    {
+      "tag": "hairless",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/hairless.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 26296,
+          "sha256": "11767522af1afabd3fdf0fc5780e3ad27a21c2ae5d3f66527eac8b8e8afc417f"
+        },
+        "256": {
+          "src": "/static/checkin/256/hairless.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 11990,
+          "sha256": "79b6282ece3bf41e9358d1c7915c36ece2c8dfa5a1659add48962f475c5065bd"
+        }
+      }
+    },
+    {
+      "tag": "hairy",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/hairy.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 36773,
+          "sha256": "1b7c06ebfee779dd2c7f419fecb4bd15b58e5c4c19469ba1d5ae9da785f7aa09"
+        },
+        "256": {
+          "src": "/static/checkin/256/hairy.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 15125,
+          "sha256": "e80a0d9a125755be9779dac5503abc936b9dab5f229bd170cf9fc19025be63e8"
+        }
+      }
+    },
+    {
+      "tag": "muscular",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/muscular.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 30220,
+          "sha256": "ec04b5b89c4d64e99bd4b4267a8c39c01d82ce3af21c994b1ab66992446e6da3"
+        },
+        "256": {
+          "src": "/static/checkin/256/muscular.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14067,
+          "sha256": "f796b60a9928dba83988314085ca0bd4dc692959b1c4f2b9c0a6b53d2641d79b"
+        }
+      }
+    },
+    {
+      "tag": "chubby",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/chubby.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 26616,
+          "sha256": "1bf7fee19e69ed18b8f5ec16b7309ab0463df9971ff9487b26f6510c2d7e2095"
+        },
+        "256": {
+          "src": "/static/checkin/256/chubby.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 12383,
+          "sha256": "e09cf37c6524a7a5be7bd2907634b92f6fac1e3c64c06312d1519514e517c321"
+        }
+      }
+    },
+    {
+      "tag": "chill",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/chill.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 27631,
+          "sha256": "73057fc43bc3fdc9b9bf14795a51d5f75448246be34f30777143c9c4d3ba2991"
+        },
+        "256": {
+          "src": "/static/checkin/256/chill.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 12666,
+          "sha256": "e2f7e7e3939f7b4d9d955fa52c51381f32d91a9aaec81c298ed9b7ff2a56336c"
+        }
+      }
+    },
+    {
+      "tag": "fun",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/fun.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39079,
+          "sha256": "edf5a8bab38ca8072ceb9903253e4672627e2330557b742474783bee07ea1b8e"
+        },
+        "256": {
+          "src": "/static/checkin/256/fun.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18224,
+          "sha256": "7eff12e147a4f31261fe53689c7f8c8cfc42c533a6c28a9aec489d11901cde4c"
+        }
+      }
+    },
+    {
+      "tag": "respectful",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/respectful.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40742,
+          "sha256": "d3a2759f735e7aa7096783c59e78a10a420a1f155d1f4b65b8e92015d9173028"
+        },
+        "256": {
+          "src": "/static/checkin/256/respectful.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18875,
+          "sha256": "e5ec0af78c4df29fb4603fcc141fa27ef5689e050af3859f25a86ba1ecd60f0f"
+        }
+      }
+    },
+    {
+      "tag": "no_pressure",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/no_pressure.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38548,
+          "sha256": "91422d21c4ff422a6ee9bba8204f3b00eaa466331d35b5ba90970ead6f1a6a39"
+        },
+        "256": {
+          "src": "/static/checkin/256/no_pressure.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17373,
+          "sha256": "9ff182a3955cd306d64e2e060c39eeac666ca8cdbb0602c055edd7855ceaef84"
+        }
+      }
+    },
+    {
+      "tag": "single",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/single.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 28246,
+          "sha256": "225fd001983f1be05071dff9406e53976c446baf7d1009f4a8ee0e86f1adbd84"
+        },
+        "256": {
+          "src": "/static/checkin/256/single.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13349,
+          "sha256": "1631c82013f2a5117f3f73ab9840e2757b38c6a29271cf1255df150155f2e8c9"
+        }
+      }
+    },
+    {
+      "tag": "in_relationship",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/in_relationship.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40376,
+          "sha256": "4d0712a148e3c4c2e982cb14b78b6d824368bab9fc747f45f70e85976cef1837"
+        },
+        "256": {
+          "src": "/static/checkin/256/in_relationship.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17781,
+          "sha256": "acce8e63ae1686c6754b2cd7692124dced30cc958b210983646ad9278b5169c2"
+        }
+      }
+    },
+    {
+      "tag": "open_relationship",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/open_relationship.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 49339,
+          "sha256": "c5efce585c3598bfb2c657d40b08baf290b54308ba566446fb6e8227aacba71c"
+        },
+        "256": {
+          "src": "/static/checkin/256/open_relationship.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 21754,
+          "sha256": "59b3712b25923a34c595a2548fda94036527397a6af2823e002e859f5a4d01ff"
+        }
+      }
+    },
+    {
+      "tag": "married",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/married.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39147,
+          "sha256": "8b305aadda3f8e65f4c5238e62bd22e6258cf73e1749105c6ddaaaf1877f1932"
+        },
+        "256": {
+          "src": "/static/checkin/256/married.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17719,
+          "sha256": "85b763da1d2203750c0c97b2db72358215152f8eb711b91c6dd3b16ef8e6e3d7"
+        }
+      }
+    },
+    {
+      "tag": "looking_for_relationship",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/looking_for_relationship.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39008,
+          "sha256": "b1d5540ca10cf1673c03d053be736a7b425bdfdf1b3c535df1e5c418d47f27ee"
+        },
+        "256": {
+          "src": "/static/checkin/256/looking_for_relationship.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17861,
+          "sha256": "3e66895cf9bbbaa11b2964a7d58c2b17dbb16aae6418f9c2b0a3537081e703c1"
+        }
+      }
+    },
+    {
+      "tag": "friends_with_benefits",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/friends_with_benefits.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39502,
+          "sha256": "7cd6aa80def4847dcb6893c5804597724dd9c113c23b9606331cb26efd39dfe5"
+        },
+        "256": {
+          "src": "/static/checkin/256/friends_with_benefits.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17819,
+          "sha256": "dc8fad88a71a6c0d73b419e4cfa5fc145c99abf3c173e5574de73ffa2dc9ae4d"
+        }
+      }
+    },
+    {
+      "tag": "coffee_date",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/coffee_date.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 37749,
+          "sha256": "fa35e6c28a488f8dbf65de5011b660e3a022545c24ff711bf6b4b3b92f6648d6"
+        },
+        "256": {
+          "src": "/static/checkin/256/coffee_date.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17226,
+          "sha256": "907bf880e310b72484a959fa6b0f12f513f3a391525e0b751e5ff6152fc5949a"
+        }
+      }
+    },
+    {
+      "tag": "dinner_date",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/dinner_date.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41442,
+          "sha256": "db2b0dfe8fcffafce1af7404199a10e474a24558298d7f59b6912600e126625c"
+        },
+        "256": {
+          "src": "/static/checkin/256/dinner_date.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18516,
+          "sha256": "8ab79c5c6a848638c966fabcf39b78c527ca6ea06040412c87ae958dd7c3d827"
+        }
+      }
+    },
+    {
+      "tag": "movie_night",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/movie_night.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40735,
+          "sha256": "6cbccf96cdafe2713298a2834759cd89ed0a03b14501fad652def49ccececbb3"
+        },
+        "256": {
+          "src": "/static/checkin/256/movie_night.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18017,
+          "sha256": "5afdbc54f0a02eeb3bcf4ff775bf1f1fac0becc8c887d8e9b86f70a3c217441b"
+        }
+      }
+    },
+    {
+      "tag": "party",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/party.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41997,
+          "sha256": "450a5ab8fd7e3adae13dae5bd95143715b3f64c272fe13a2e0347a0aa415f68f"
+        },
+        "256": {
+          "src": "/static/checkin/256/party.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 19694,
+          "sha256": "323d41edff2a9e5397070535c5d8658bca6700c2724e28cf0f766a35351c7895"
+        }
+      }
+    },
+    {
+      "tag": "club",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/club.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40074,
+          "sha256": "3196ab4a71177863a8b9d1156daaff23cb1e8d80fd5ff4e17742947c1fdda4ad"
+        },
+        "256": {
+          "src": "/static/checkin/256/club.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18284,
+          "sha256": "0e7d0407efcab8bbaff9711f5e7de3f73d002020889db5b4e2405efc1b75e1a2"
+        }
+      }
+    },
+    {
+      "tag": "travel",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/travel.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 43073,
+          "sha256": "954d63152b4a98f94cd67e41f13d202177136ce88e7b3f54d8c63926e88e8866"
+        },
+        "256": {
+          "src": "/static/checkin/256/travel.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 20019,
+          "sha256": "f8902dc5fe059d98bfaf1ae890742502740c5edcd21aa399b0ff8a771c7d9625"
+        }
+      }
+    },
+    {
+      "tag": "gym_together",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/gym_together.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38186,
+          "sha256": "53de26f1ed70c5aa60c56ce5bd5a53ca5c89f221d3edab029547ddefdfc27aa7"
+        },
+        "256": {
+          "src": "/static/checkin/256/gym_together.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17655,
+          "sha256": "70a06d59c81be73989ac88589afc17205ef1844c50126266eb65e2563bd6dde1"
+        }
+      }
+    },
+    {
+      "tag": "gaming",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/gaming.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40518,
+          "sha256": "95b1f6c922d353dbfdac03ea4e960f003e33777ed8c4b24ee3852c22a927ee1b"
+        },
+        "256": {
+          "src": "/static/checkin/256/gaming.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18789,
+          "sha256": "5ec6d93d6a2e1858f5306456411f1e7cd331aa75d5d9d67e0d56d19abb457c98"
+        }
+      }
+    },
+    {
+      "tag": "beach",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/beach.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40321,
+          "sha256": "f110d0a57ca6ab888548e23ae7ca316ac544d46a85a07b4619c6cc3db17489ea"
+        },
+        "256": {
+          "src": "/static/checkin/256/beach.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18305,
+          "sha256": "e0f8bb4e2da300156da131f042df9ced8f5acd5c1873d4c6f891da1745079157"
+        }
+      }
+    },
+    {
+      "tag": "swimming",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/swimming.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40165,
+          "sha256": "e5b275bc1f8a1b2472ecbbd9d70dbb4a953fbda5c03397dfdc798e37cd076345"
+        },
+        "256": {
+          "src": "/static/checkin/256/swimming.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17849,
+          "sha256": "ddf8230c5063a350f6a26458a72eafedb2d5a29b88573673287e9aed155d43f4"
+        }
+      }
+    },
+    {
+      "tag": "walking",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/walking.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39897,
+          "sha256": "27c0cd666988ed050c8337a16db7e0e5ed34f41cf812f71ff19eca51558be404"
+        },
+        "256": {
+          "src": "/static/checkin/256/walking.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18311,
+          "sha256": "8417abc1f0642cf203fd15e00808a55bf57a64b0a466a4765ea58b926cdcdf16"
+        }
+      }
+    },
+    {
+      "tag": "top",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/top.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31030,
+          "sha256": "f0bedbfcfc5e61d15d88c618945e33cc6686c786580a9d7b939a98ee52f3b0a5"
+        },
+        "256": {
+          "src": "/static/checkin/256/top.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14375,
+          "sha256": "30c0c68cbd721186a2c7d85def2432ec358f6964d0f81d14030dc48aed3d1227"
+        }
+      }
+    },
+    {
+      "tag": "bottom",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/bottom.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 37407,
+          "sha256": "6788a888fdcffcdabe021352ae4f8e08363f101c3181e841e859fa5f416f1c3a"
+        },
+        "256": {
+          "src": "/static/checkin/256/bottom.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 16796,
+          "sha256": "5fece32e30fdd747dbce40d3bf15b5a2c97c8246363c9bb1f8a57076a4e7a6c2"
+        }
+      }
+    },
+    {
+      "tag": "versatile",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/versatile.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 47089,
+          "sha256": "d2a70f6c5922e0d0f5b02b2ee53054961f62363c70ce9c4841e569930ad2822f"
+        },
+        "256": {
+          "src": "/static/checkin/256/versatile.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 20895,
+          "sha256": "da1b9805070c306ab7ed35d42beb0fa51f7dafaacdbfaa86215e43f781c80c45"
+        }
+      }
+    },
+    {
+      "tag": "side",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/side.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 37300,
+          "sha256": "77c48cde866c05a8e62af188722cf9935a9d88a626eaa0e4468e364257d27442"
+        },
+        "256": {
+          "src": "/static/checkin/256/side.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17090,
+          "sha256": "14ceb9bfa3f508eafa3d6c4696b5991d6cfb3631a6f9a91f66158fc356fac604"
+        }
+      }
+    },
+    {
+      "tag": "romantic",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/romantic.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41106,
+          "sha256": "aac5922ce8d086d7a421a96a8d8613f3d8feb890e12bf9fbeb417f295bed3188"
+        },
+        "256": {
+          "src": "/static/checkin/256/romantic.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18470,
+          "sha256": "2953d9bd64aaa89ecfb6d6e6895481fc28662d4526d5fc5dec416404c35b6eb7"
+        }
+      }
+    },
+    {
+      "tag": "discreet",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/discreet.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31781,
+          "sha256": "9d7fe6d69dc96424739df57866a66502ab7f11c913758cad2ab65c2ce854a519"
+        },
+        "256": {
+          "src": "/static/checkin/256/discreet.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14556,
+          "sha256": "2bd9ddf1700144812e4972752c4a1bd6a5677f0aa4853b7998ab8617b2be212e"
+        }
+      }
+    },
+    {
+      "tag": "out",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/out.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40246,
+          "sha256": "734599c7a07f4e8b405748133ecc50023d3ba6e52365f5e8602a25024e210c4a"
+        },
+        "256": {
+          "src": "/static/checkin/256/out.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18319,
+          "sha256": "df93ceddf46ed2a499654cc6def390a4dfb0bada175a336f2acf0cdd5f57391f"
+        }
+      }
+    },
+    {
+      "tag": "open_to_chat",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/open_to_chat.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 28877,
+          "sha256": "84d5ae0247a78565248eb4ce849fa1809867f3faab330bb5211d3506208dc656"
+        },
+        "256": {
+          "src": "/static/checkin/256/open_to_chat.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13454,
+          "sha256": "1a826a147abc47342b3deed18b9c0c228871d6ab79c5a03acf498d245898ce56"
+        }
+      }
+    },
+    {
+      "tag": "video_call",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/video_call.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 34147,
+          "sha256": "cd559186a58b701d63e48d83d73d50bc8576f354c0003fc78896dded3a932852"
+        },
+        "256": {
+          "src": "/static/checkin/256/video_call.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 15984,
+          "sha256": "f4901fd52d37f520133c990b1a3113695c806f6552e37180d9c61713db96baed"
+        }
+      }
+    },
+    {
+      "tag": "voice_call",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/voice_call.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29068,
+          "sha256": "50195a1ea2077f7195505b6b398fa955a5dce40da1522c0dfe209f80723b8891"
+        },
+        "256": {
+          "src": "/static/checkin/256/voice_call.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13421,
+          "sha256": "06f07635f4dd9cbc996044d218b29bda671278a1c91a2d594d376e74d6a4a7c9"
+        }
+      }
+    },
+    {
+      "tag": "texting",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/texting.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 28462,
+          "sha256": "b7ba8fbf0e616405da7a2fb7693b528c83590789f3734c30e03bb6cba59b29fb"
+        },
+        "256": {
+          "src": "/static/checkin/256/texting.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13427,
+          "sha256": "07a529b43d78948542543ab182de9439131606d4c7ba051826c00df3bb18672f"
+        }
+      }
+    },
+    {
+      "tag": "meet_in_person",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/meet_in_person.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39787,
+          "sha256": "ed042f9ee740bb006e50a5eab181cfa8c09911d78cca5dcef6c18e09b72f20fd"
+        },
+        "256": {
+          "src": "/static/checkin/256/meet_in_person.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17921,
+          "sha256": "e26643632e79608bbbc768a005a679e70247ba9c3d82acd14511e4e1c5b97dd6"
+        }
+      }
+    },
+    {
+      "tag": "new_friends",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/new_friends.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39818,
+          "sha256": "f42a90b81ab64608052a26e5f082830085a1a8d30a367f36f96b42fc0f7cadef"
+        },
+        "256": {
+          "src": "/static/checkin/256/new_friends.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18010,
+          "sha256": "3b9832a19c41d5969408e24ff699c76a6d9d434614d3b1efa29d1f3b165ef7a7"
+        }
+      }
+    },
+    {
+      "tag": "language_exchange",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/language_exchange.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42021,
+          "sha256": "62bcd5f1102011665dba576e0291b9eb66a412850a9754060fe4d612761202d4"
+        },
+        "256": {
+          "src": "/static/checkin/256/language_exchange.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 19196,
+          "sha256": "47afb415196572119b9575d37fe2002e7f87fa707d2679c406acedbf70cd893a"
+        }
+      }
+    },
+    {
+      "tag": "at_home",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/at_home.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31874,
+          "sha256": "227b2c94130a940c93d3015a7c3bcc7412a2a6d4a9df373cacb6b7d925638210"
+        },
+        "256": {
+          "src": "/static/checkin/256/at_home.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14910,
+          "sha256": "df0e4e376335758c8f474c2dfc03c34271345cf622f61991d6560cf36af1a524"
+        }
+      }
+    },
+    {
+      "tag": "at_hotel",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/at_hotel.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 30415,
+          "sha256": "6741ebe5470245b983c50144fafec702309ff81f22dff3e01bf969b0816141a9"
+        },
+        "256": {
+          "src": "/static/checkin/256/at_hotel.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13966,
+          "sha256": "5c1ac4e889a940cb9316d55a0e80dc5101cd9050cbef532cbe29aaf2a3321029"
+        }
+      }
+    },
+    {
+      "tag": "at_work",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/at_work.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29206,
+          "sha256": "3ab98c0e855688c2c1b43158cff0d4317b3777069166ba37f592da98912eb29f"
+        },
+        "256": {
+          "src": "/static/checkin/256/at_work.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13034,
+          "sha256": "ac6a313c2404418352e416f200c01fd7a5c11369842bec5ea51b65ac1fda06d9"
+        }
+      }
+    },
+    {
+      "tag": "traveling",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/traveling.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31498,
+          "sha256": "97e0314e0b90d80331a31255d268b664166fc2afdfa874ae37d617347160c8fa"
+        },
+        "256": {
+          "src": "/static/checkin/256/traveling.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14195,
+          "sha256": "79f7e04cb3b7b8cdee068271306b929b6222df4bc96335d1695bbc8785bd5eeb"
+        }
+      }
+    },
+    {
+      "tag": "visiting_city",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/visiting_city.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38545,
+          "sha256": "4822464a5f3188df86012328ac3cfef025d99153438a24e434e54f21296bb466"
+        },
+        "256": {
+          "src": "/static/checkin/256/visiting_city.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17460,
+          "sha256": "14cac2cdecd9e9b97cc4078f53f96689e23d6f2432fe0ad394f077fc596b7e3f"
+        }
+      }
+    },
+    {
+      "tag": "local_resident",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/local_resident.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29062,
+          "sha256": "a57f95a4803502b75375eb023f85875d983c6c04d7e19e288bb4919342edf478"
+        },
+        "256": {
+          "src": "/static/checkin/256/local_resident.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13729,
+          "sha256": "adf14a23d2cab1b95a04d4437ed3172409f2676b5a0e0b6249e5b62e457dce79"
+        }
+      }
+    },
+    {
+      "tag": "hosting",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/hosting.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31625,
+          "sha256": "d8655d8cb80ca266ec2e29d89cc541da8010181fc06b636258a5d42c0cb2784e"
+        },
+        "256": {
+          "src": "/static/checkin/256/hosting.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14516,
+          "sha256": "0e8b82eef87db04986224d44e978f7b201d9e2bce9d6ebee0b457037d25bcdf0"
+        }
+      }
+    },
+    {
+      "tag": "can_travel",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/can_travel.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 30114,
+          "sha256": "e77f400e7c5eb86d28c7de13407f2615a82ed7375091c5c103d9b5cdd0eec567"
+        },
+        "256": {
+          "src": "/static/checkin/256/can_travel.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13904,
+          "sha256": "87dbf8a4ffe3d6509e4b3e051738da3c0d0715be3f82c5bc0ba0cb340fdb7d30"
+        }
+      }
+    },
+    {
+      "tag": "introvert",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/introvert.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 26792,
+          "sha256": "99c6517005d0f125fdce95228bebaf5c6aadb027c281c38112f52cb3718d18b8"
+        },
+        "256": {
+          "src": "/static/checkin/256/introvert.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 12464,
+          "sha256": "b973a4fca94e91e5405479f196d01f2d21737ae43a49efe325618d005f414f8e"
+        }
+      }
+    },
+    {
+      "tag": "extrovert",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/extrovert.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42900,
+          "sha256": "5845e2ef806ba47e5ab3c7452e59221171f0f0d71f06abeb7b1b6d73041cd3bc"
+        },
+        "256": {
+          "src": "/static/checkin/256/extrovert.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 19584,
+          "sha256": "db8b8d09f457e22547fe6b2448f9341d3ae454a3a189e4cda979cb0f874d910a"
+        }
+      }
+    },
+    {
+      "tag": "adventurous",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/adventurous.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29676,
+          "sha256": "aa138b5c52c1878c93f785e846b4be59004cc7887d6914d772d29f46169909ea"
+        },
+        "256": {
+          "src": "/static/checkin/256/adventurous.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13920,
+          "sha256": "b26719a4b1f1f7d156e308810b2c8c860717429cb2e632fde297aee87cb00d31"
+        }
+      }
+    },
+    {
+      "tag": "romantic_soul",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/romantic_soul.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38123,
+          "sha256": "383a8bda80de6dcd6b11d8db53251c350a5c9eb23a1af18167c6c7f5d28c86c2"
+        },
+        "256": {
+          "src": "/static/checkin/256/romantic_soul.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17262,
+          "sha256": "bf87de59006ecd5c720349fba0a31a527f02714ce328a145180a9ebfb36ccee3"
+        }
+      }
+    },
+    {
+      "tag": "geek",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/geek.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 28398,
+          "sha256": "63d56ebe6d738cadd2442bd2d8dc0ab652641ed099700157771106fe19faf8bf"
+        },
+        "256": {
+          "src": "/static/checkin/256/geek.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13281,
+          "sha256": "c56117ff6aad219ae8ed7fc79ee7f0795b6aedca998cec5b4e660ec222e02f9c"
+        }
+      }
+    },
+    {
+      "tag": "nerd",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/nerd.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 27586,
+          "sha256": "bd3680a09a38850287a568c574247ba836aa784f7f69718a699ead408f5dd897"
+        },
+        "256": {
+          "src": "/static/checkin/256/nerd.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 12939,
+          "sha256": "42c7f7653fbb6496c2f8757556bfaf4d9427a3e15234d55f3e0b1f27c40094e3"
+        }
+      }
+    },
+    {
+      "tag": "sporty",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/sporty.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 28136,
+          "sha256": "a727843e5e9bffee86b24c9f6b737af0329830c986e991ab465b121fd73b9d44"
+        },
+        "256": {
+          "src": "/static/checkin/256/sporty.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13058,
+          "sha256": "77e501708c9fd022ed5737da05176125a30afb8cc005b67f052adad26d4e7346"
+        }
+      }
+    },
+    {
+      "tag": "foodie",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/foodie.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41367,
+          "sha256": "56858c57d94217ca447f8adb69bb322ad3821bbff1a7fb6391fb731b97210307"
+        },
+        "256": {
+          "src": "/static/checkin/256/foodie.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18130,
+          "sha256": "1432f7dac7ff98d50fdd8ee0dfef926c6209b647573238aa0002a5b47b8cb4c1"
+        }
+      }
+    },
+    {
+      "tag": "traveler",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/traveler.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41576,
+          "sha256": "8baf75635724629d192dc61b8fe465800c1668c654c16cdb8e036ef558bc08ed"
+        },
+        "256": {
+          "src": "/static/checkin/256/traveler.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18955,
+          "sha256": "592790b58c588e8175c078b6bc35a68550a2a6bb8238890b45832bc32164cb38"
+        }
+      }
+    },
+    {
+      "tag": "nature_lover",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/nature_lover.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38104,
+          "sha256": "99ac4e016253fd17c3703f9bebbeaae42de1e5020ffeaa3ed41ef3ab09636e1a"
+        },
+        "256": {
+          "src": "/static/checkin/256/nature_lover.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17443,
+          "sha256": "965c6a8387272cd26dcf679a4514b34feda748b7a3e3bc3ac7ffcb2269d54eea"
+        }
+      }
+    },
+    {
+      "tag": "music",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/music.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39049,
+          "sha256": "c2ba1e3a22d33d6963dd0a2fea28566026833180f93f7a44953335fe241a39a4"
+        },
+        "256": {
+          "src": "/static/checkin/256/music.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17508,
+          "sha256": "1a56581dedf797b9c1bba4e2cd4b936f630888ccb382b5a993404eedafe5f281"
+        }
+      }
+    },
+    {
+      "tag": "art",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/art.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 39615,
+          "sha256": "235a848d29180386bf23763db33a8afec4d3aba0c8e30e545d874d20b60598df"
+        },
+        "256": {
+          "src": "/static/checkin/256/art.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17787,
+          "sha256": "5040b1ef7668ac90a85a16170c02e2b316d1cafaaacc4f222442d3efde44953e"
+        }
+      }
+    },
+    {
+      "tag": "photography",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/photography.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38140,
+          "sha256": "4116aaf4ad4e3d253f33ce8ec796edab04f08b344beecfab100939d5e3e9258e"
+        },
+        "256": {
+          "src": "/static/checkin/256/photography.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17499,
+          "sha256": "4d60f2617fb012771069645098e5a36ac5cc7a5d4a2e5531abeeb42a380f1e2a"
+        }
+      }
+    },
+    {
+      "tag": "technology",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/technology.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 30338,
+          "sha256": "baf05f14fa0706adb3518c1cf91c975bc8703e873a63bcee556f4cb7caa2472e"
+        },
+        "256": {
+          "src": "/static/checkin/256/technology.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13776,
+          "sha256": "e5cb3b165702809308a8bb82d2bce656683e298fea5dec055a495dcdeccd96cb"
+        }
+      }
+    },
+    {
+      "tag": "fashion",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/fashion.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 37627,
+          "sha256": "7b6e64b52ce501e7bb201b03dda2839365eae4215f1ba121b719cfebc4b6fad1"
+        },
+        "256": {
+          "src": "/static/checkin/256/fashion.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 16959,
+          "sha256": "c56f8054beb5f02d3705a0526f06df6ec90627a6235d983940718d7fcb9d00d9"
+        }
+      }
+    },
+    {
+      "tag": "movies",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/movies.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31291,
+          "sha256": "5135d725bea4be5c439710c163fa4776ee6b029f9a5e98eca5faa0516bd8eee8"
+        },
+        "256": {
+          "src": "/static/checkin/256/movies.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14294,
+          "sha256": "effeff6542c58595939e6ae81275fc244067838041fdc6fbcfdb51b3d6c9d51f"
+        }
+      }
+    },
+    {
+      "tag": "books",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/books.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 38881,
+          "sha256": "6fad477d5772f5b78a26b89a6eb555bc6ace92e409e9299a7a1ad3465644bf9c"
+        },
+        "256": {
+          "src": "/static/checkin/256/books.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 17607,
+          "sha256": "e5b240de022f324cd392f4d4810dbd44c142c315d1d0b34dd58b8dc8373fe812"
+        }
+      }
+    },
+    {
+      "tag": "sports",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/sports.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42438,
+          "sha256": "220000b99a598000ec662634b3a31e020bdb1ab8605e531901955d23af040932"
+        },
+        "256": {
+          "src": "/static/checkin/256/sports.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 19459,
+          "sha256": "13abed090e9f8320a9543be8074fc0dc379c0e9e68b3f59812b28bbc0ef87a0b"
+        }
+      }
+    },
+    {
+      "tag": "cooking",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/cooking.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42496,
+          "sha256": "f81197dd236c7c17c6d4cc2ec6e7ed3e1d8e886ffbbc7b55edfc81dadf755339"
+        },
+        "256": {
+          "src": "/static/checkin/256/cooking.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18925,
+          "sha256": "623add9ad16c01f06c90821c72610c709bd520c4c1d231955c43222131db3ca1"
+        }
+      }
+    },
+    {
+      "tag": "verified_user",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/verified_user.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 31467,
+          "sha256": "e9f2bf8854faf7145b16963f0613fdce91d505faca112b9203b1fedf52dc6f3d"
+        },
+        "256": {
+          "src": "/static/checkin/256/verified_user.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 14169,
+          "sha256": "b87d0165fd47e6b4f04399db0e22eb3ff7ad421d0180d177d044e8095b325a2f"
+        }
+      }
+    },
+    {
+      "tag": "consent_first",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/consent_first.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 40580,
+          "sha256": "a06a26f9dbd9a8a995db453b390ec5c65b38b708f0194002a067afb3c53c5315"
+        },
+        "256": {
+          "src": "/static/checkin/256/consent_first.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18513,
+          "sha256": "7a3d02566e0fb1a4cb0056a97edf404cbff1212446708407b7ca649a7b908631"
+        }
+      }
+    },
+    {
+      "tag": "sober",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/sober.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 29067,
+          "sha256": "63fa834ab7593cbcb85ee3189337de4592df45dcaa2a3b45c9ac661fd30b6870"
+        },
+        "256": {
+          "src": "/static/checkin/256/sober.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 13371,
+          "sha256": "4a4e3ea11163f518ef5d3197596700ba46f64c74ba553e856f06b06025108bbe"
+        }
+      }
+    },
+    {
+      "tag": "no_drugs",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/no_drugs.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 35207,
+          "sha256": "e4bd8be70f7deb1ce66714f36b9b139eda9a9442e48f25d3c96b26868a3d3865"
+        },
+        "256": {
+          "src": "/static/checkin/256/no_drugs.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 16356,
+          "sha256": "b03485e3ffdf814753cff7a1a700fe421bf07d09642057521efb8730bee5e22b"
+        }
+      }
+    },
+    {
+      "tag": "no_alcohol",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/no_alcohol.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 32536,
+          "sha256": "694f106f3ef974ef4ec0a10f8a94b512f5a4e7a9194cb9f2d8503d2c71b75b13"
+        },
+        "256": {
+          "src": "/static/checkin/256/no_alcohol.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 15535,
+          "sha256": "46b5b46f66ac890125d825fb90be4932c59cf6ae38c042b1c1b9323dc0a26f60"
+        }
+      }
+    },
+    {
+      "tag": "safe_meeting",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/safe_meeting.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 41339,
+          "sha256": "9731e84f4de341e287ac893f2252d1e73c26cdf5d38917b7a3eaca193f9339a5"
+        },
+        "256": {
+          "src": "/static/checkin/256/safe_meeting.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 18791,
+          "sha256": "614b25aa4624693039d7a93208c8fe0a7be8a11f2ce0792cc19d66029ff1aaed"
+        }
+      }
+    },
+    {
+      "tag": "public_meeting",
+      "variants": {
+        "512": {
+          "src": "/static/checkin/public_meeting.avif",
+          "width": 512,
+          "height": 512,
+          "bytes": 42665,
+          "sha256": "1c0018fbb06446dd7b7030e864644fb2371c10318a8b58297df515fb01d74a5d"
+        },
+        "256": {
+          "src": "/static/checkin/256/public_meeting.avif",
+          "width": 256,
+          "height": 256,
+          "bytes": 19100,
+          "sha256": "b595b8af069d8a00dff32b9b6e25b301d1e2d86bc8fe7e9767279beef83152c0"
+        }
+      }
+    }
+  ],
+  "visual_review": {
+    "count": 84,
+    "native_size": 256,
+    "light_background": "#f4f4f5",
+    "dark_preview_sample": "available_now",
+    "small_preview_sample_size": 128
+  }
+}

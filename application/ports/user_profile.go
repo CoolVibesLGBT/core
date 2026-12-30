@@ -18,6 +18,11 @@ type UserProfileWriter interface {
 // command narrow prevents a lightweight/session User projection from
 // overwriting credentials or unrelated account state.
 type UserProfileUpdate struct {
+	HideOnlineStatus      *bool
+	HideNearby            *bool
+	MuteChatNotifications *bool
+	MutePushNotifications *bool
+
 	UserID       uuid.UUID
 	UserName     *string
 	DisplayName  *string

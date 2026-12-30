@@ -307,6 +307,7 @@ func ensureSocialInteractionAllowed(tx *gorm.DB, actorID, targetID uuid.UUID, ki
 	var users []matchUserIdentity
 	if err := tx.Table("users").Select("id", "domain", "privacy_level").
 		Where("id IN ? AND deleted_at IS NULL AND is_bot = FALSE", []uuid.UUID{actorID, targetID}).
+		Where("(date_of_birth IS NULL OR date_of_birth <= ?)", domainuser.LatestAdultBirthDate(time.Now())).
 		Where("user_role NOT IN ?", []constants.UserRole{constants.UserRoleBanned, constants.UserRoleDeleted, constants.UserRolePending}).
 		Find(&users).Error; err != nil {
 		return err
@@ -511,7 +512,7 @@ func (r *EngagementRepository) ApplyReciprocalUserInteraction(
 			return (&PrivatePhotoRepository{db: tx}).RevokePrivatePhotoAccessBetween(ctx, actorID, targetID, time.Now().UTC())
 		}
 		if intent.Interaction() == domainuser.InteractionFollow && transition.Changed {
-			return enqueueFollowNotifications(tx, actorID, targetID, transition.Enabled)
+			return enqueueFollowNotification(tx, actorID, targetID, transition.Enabled)
 		}
 		return nil
 	})

@@ -4,9 +4,12 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
+	ErrAdultConsentRequired  = errors.New("adult confirmation and acceptance of the terms are required")
+	ErrNewPasswordLength     = errors.New("use a password between 8 and 128 characters")
 	ErrInvalidEmail          = errors.New("invalid email")
 	ErrDisplayNameRequired   = errors.New("display name is required")
 	ErrUsernameRequired      = errors.New("username is required")
@@ -39,6 +42,14 @@ type Credentials struct {
 	Password string
 }
 
+func ValidateNewPassword(password string) error {
+	length := utf8.RuneCountInString(password)
+	if !utf8.ValidString(password) || strings.TrimSpace(password) == "" || length < 8 || length > 128 {
+		return ErrNewPasswordLength
+	}
+	return nil
+}
+
 func NewRegistration(input RegistrationInput) (Registration, error) {
 	email := strings.ToLower(strings.TrimSpace(input.Email))
 	if email != "" && !IsValidEmail(email) {
@@ -61,6 +72,9 @@ func NewRegistration(input RegistrationInput) (Registration, error) {
 		return Registration{}, ErrUsernameInvalidFormat
 	}
 
+	if err := ValidateNewPassword(input.Password); err != nil {
+		return Registration{}, err
+	}
 	return Registration{
 		Name:     name,
 		Nickname: nickname,

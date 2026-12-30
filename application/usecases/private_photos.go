@@ -208,11 +208,11 @@ func (s *PrivatePhotoService) Fetch(ctx context.Context, principal ports.Private
 		return PrivatePhotoFetchResult{}, err
 	}
 	if owner.ID != principal.ID {
-		blocked, blockErr := s.repository.ArePrivatePhotoUsersBlocked(ctx, owner.ID, principal.ID)
-		if blockErr != nil {
-			return PrivatePhotoFetchResult{}, blockErr
+		visible, err := s.repository.CanViewUserProfile(ctx, owner.ID, principal.ID)
+		if err != nil {
+			return PrivatePhotoFetchResult{}, err
 		}
-		if blocked {
+		if !visible {
 			return PrivatePhotoFetchResult{}, ErrPrivatePhotoForbidden
 		}
 	}
@@ -281,11 +281,11 @@ func (s *PrivatePhotoService) FetchProfilePhotos(ctx context.Context, principal 
 		return ProfilePhotoFetchResult{}, err
 	}
 	if owner.ID != principal.ID {
-		blocked, blockErr := s.repository.ArePrivatePhotoUsersBlocked(ctx, owner.ID, principal.ID)
-		if blockErr != nil {
-			return ProfilePhotoFetchResult{}, blockErr
+		visible, err := s.repository.CanViewUserProfile(ctx, owner.ID, principal.ID)
+		if err != nil {
+			return ProfilePhotoFetchResult{}, err
 		}
-		if blocked {
+		if !visible {
 			return ProfilePhotoFetchResult{}, ErrPrivatePhotoForbidden
 		}
 	}

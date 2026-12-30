@@ -42,7 +42,7 @@ func (s *PlaceService) CreatePlace(context context.Context, values map[string][]
 }
 
 func (s *PlaceService) GetPostByID(id uuid.UUID) (*types.PublicPost, error) {
-	postData, err := s.postRepo.FindPublicPostByID(id)
+	postData, err := s.postRepo.FindPublicPostByID(id, nil)
 	if err != nil {
 		return nil, constants.ErrPostLookupFailed.Format(err)
 	}

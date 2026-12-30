@@ -31,6 +31,7 @@ const (
 	CMD_AUTH_CHECK     = "auth.check"
 
 	// CHAT
+	CMD_CHAT_GIFS_SEARCH            = "chat.media.gifs"
 	CMD_CHAT_SEND_TEXT              = "chat.send_text"
 	CMD_CHAT_SEND_GIF               = "chat.send_gif"
 	CMD_CHAT_SEND_CALL              = "chat.send_call"
@@ -143,6 +144,8 @@ const (
 	CMD_USER_DEPOSIT      = "user.deposit"
 	CMD_USER_WITHDRAW     = "user.withdraw"
 	CMD_USER_TRANSACTIONS = "user.transactions"
+	CMD_PREMIUM_STATUS    = "user.premium_status"
+	CMD_PREMIUM_LINK      = "user.premium_link"
 
 	CMD_POST_CATEGORIES = "post.categories"
 	CMD_POST_CREATE     = "post.create"

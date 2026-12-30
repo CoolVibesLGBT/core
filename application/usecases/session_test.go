@@ -18,24 +18,41 @@ import (
 
 type sessionTokenDecoder struct {
 	publicID int64
+	userID   uuid.UUID
+	key      string
 	err      error
 }
 
-func (d sessionTokenDecoder) DecodeUserPublicID(string) (int64, error) {
-	return d.publicID, d.err
+func (d sessionTokenDecoder) DecodeSession(token string) (ports.SessionIdentity, error) {
+	if d.key == "" {
+		d.key = token
+	}
+	return ports.SessionIdentity{PublicID: d.publicID, UserID: d.userID, Key: d.key}, d.err
 }
 
 type sessionUserRepository struct {
 	user              *ports.SessionUser
+	revoked           ports.SessionIdentity
 	err               error
 	requestedPublicID int64
 	locationUpdates   int
 	updatedUserID     uuid.UUID
 }
 
-func (r *sessionUserRepository) GetSessionUserByPublicID(_ context.Context, publicID int64) (*ports.SessionUser, error) {
-	r.requestedPublicID = publicID
+func (r *sessionUserRepository) GetSessionUserByPublicID(_ context.Context, identity ports.SessionIdentity) (*ports.SessionUser, error) {
+	r.requestedPublicID = identity.PublicID
+	if identity.Key == r.revoked.Key {
+		return nil, ports.ErrNotFound
+	}
 	return r.user, r.err
+}
+
+func (r *sessionUserRepository) RevokeSession(_ context.Context, identity ports.SessionIdentity) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.revoked = identity
+	return nil
 }
 
 func (r *sessionUserRepository) UpdateLocation(_ context.Context, userID uuid.UUID, _ string) error {
@@ -60,7 +77,7 @@ func TestSessionResolveUsesLightweightUserQuery(t *testing.T) {
 		HasLocation:      true,
 	}
 	repository := &sessionUserRepository{user: want}
-	service := NewSessionService(repository, sessionTokenDecoder{publicID: 77})
+	service := NewSessionService(repository, sessionTokenDecoder{publicID: 77, userID: want.ID})
 
 	got, err := service.ResolveUser(context.Background(), "token")
 	if err != nil {
@@ -110,7 +127,7 @@ func TestSessionResolveRejectsBotsAndSuspendedAccountRoles(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			repository := &sessionUserRepository{user: &account}
-			service := NewSessionService(repository, sessionTokenDecoder{publicID: account.PublicID})
+			service := NewSessionService(repository, sessionTokenDecoder{publicID: account.PublicID, userID: account.ID})
 
 			resolved, err := service.ResolveUser(context.Background(), "previously-issued-token")
 			if resolved != nil || !errors.Is(err, ErrSessionUserNotFound) {
@@ -150,5 +167,48 @@ func TestSessionTrackLocationSkipsKnownOrMissingUser(t *testing.T) {
 	}
 	if repository.locationUpdates != 1 {
 		t.Fatalf("resolved session repeated location write, got %d", repository.locationUpdates)
+	}
+}
+
+type logoutObserver struct{ keys []string }
+
+func (o *logoutObserver) DisconnectSession(key string) { o.keys = append(o.keys, key) }
+
+func TestLogoutRevokesOneSessionAcrossAPIAndMedia(t *testing.T) {
+	ctx := context.Background()
+	account := &ports.SessionUser{ID: uuid.New(), PublicID: 97, Role: string(constants.UserRoleUser)}
+	repository := &sessionUserRepository{user: account}
+	observer := &logoutObserver{}
+	service := NewSessionService(repository, sessionTokenDecoder{publicID: account.PublicID, userID: account.ID}, observer)
+	first, err := service.ResolveUser(ctx, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repository.err = errors.New("offline")
+	if err := service.Logout(ctx, first); err == nil || len(observer.keys) != 0 {
+		t.Fatal("revocation was announced before commit")
+	}
+	repository.err = nil
+	if err := service.Logout(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if len(observer.keys) != 1 || observer.keys[0] != "first" {
+		t.Fatalf("disconnected %v", observer.keys)
+	}
+	if _, err := service.ResolveUser(ctx, "first"); !errors.Is(err, ErrSessionUserNotFound) {
+		t.Fatalf("revoked API token: %v", err)
+	}
+	if id, err := service.DecodeUserPublicID(ctx, "first"); err == nil || id != 0 {
+		t.Fatal("revoked media session accepted")
+	}
+	if id, err := service.DecodeUserPublicID(ctx, "second"); err != nil || id != 97 {
+		t.Fatal("other session disabled")
+	}
+	if err := service.Logout(ctx, nil); !errors.Is(err, ErrSessionUserNotFound) {
+		t.Fatal("missing session accepted")
+	}
+	account.ID = uuid.New()
+	if _, err := service.ResolveUser(ctx, "second"); !errors.Is(err, ErrSessionUserNotFound) {
+		t.Fatal("mismatched stored account accepted")
 	}
 }

@@ -553,8 +553,8 @@ func locationOwnerIndexDefinitions() []IndexDefinition {
 }
 
 // discoveryIndexDefinitions support keyset/KNN discovery without sorting the
-// complete users or locations tables. The spatial index is deliberately
-// shared by user and place discovery because location is polymorphic.
+// complete users or locations tables. Places use the original point.
+// Profile queries use the public grid for both pagination and ordering.
 func discoveryIndexDefinitions() []IndexDefinition {
 	return []IndexDefinition{
 		{
@@ -570,6 +570,13 @@ func discoveryIndexDefinitions() []IndexDefinition {
 			Using:     "btree",
 			Columns:   []string{"domain", "public_id"},
 			Condition: "deleted_at IS NULL",
+		},
+		{
+			Name:      "idx_locations_user_discovery_grid_gist",
+			Table:     "locations",
+			Using:     "gist",
+			Columns:   []string{"(ST_SnapToGrid(location_point::geometry, 0.01)::geography)"},
+			Condition: "contentable_type = 'user' AND deleted_at IS NULL AND location_point IS NOT NULL",
 		},
 	}
 }
@@ -791,6 +798,7 @@ func Migrate(db *gorm.DB) error {
 
 		&models.VapidKey{},
 		&payment.PaymentMethod{},
+		&payment.PremiumAccount{},
 		&models.ReportKind{},
 		&models.Report{},
 		&notifications.Notification{},
@@ -806,6 +814,7 @@ func Migrate(db *gorm.DB) error {
 		&models.Preferences{},
 
 		&models.User{},
+		&models.RevokedSession{},
 		&models.ReferralReward{},
 		&models.BroadcastSession{},
 		&models.BroadcastGift{},

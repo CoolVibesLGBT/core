@@ -26,7 +26,7 @@ func (r *ChatRepository) EditMessage(ctx context.Context, actor *models.User, ch
 	var edited post.Post
 	var clearedAt *time.Time
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		_, participant, err := loadChatMutationScope(tx, actor, chatID)
+		_, participant, err := loadDeliveryScope(tx, actor, chatID)
 		if err != nil {
 			return err
 		}

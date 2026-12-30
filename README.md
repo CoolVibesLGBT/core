@@ -6,6 +6,8 @@ CoolVibes Core; sosyal ağ, tanışma ve topluluk deneyimlerinin Go ile gelişti
 
 Bu README mevcut kodun sunduğu özellikleri ve yerel/Docker kurulumunu anlatır. İstek alanları ve action sözleşmeleri için çalışan sunucunun [Swagger arayüzünü](http://localhost:3001/swagger) kullanabilirsiniz.
 
+[Katılım ve Premium ödeme raporunu çalıştırma](cmd/growth-report/README.md)
+
 ## İçindekiler
 
 - [Ürün özellikleri](#ürün-özellikleri)
@@ -85,7 +87,21 @@ Bu README mevcut kodun sunduğu özellikleri ve yerel/Docker kurulumunu anlatır
 - Hediye transferinde bakiyeler, makbuz, sayaçlar ve kalıcı bildirim aynı transaction içinde kaydedilir. Yerel hediye oturumu harici sağlayıcı yayını veya harici platform kredisi oluşturmaz; içe aktarılan bot hesapları yerel hediye alamaz.
 - Kayıt sırasında davet kodu, bekleyen ödüller, kullanıcının ödül listesi ve yönetici inceleme kuyruğu.
 - Davet ödülü bağımsız admin/super_admin doğrulaması ve onayından sonra harcanabilir olur. Normal moderatör para ödülü onaylayamaz; aynı doğrulama referansı birden fazla hesabı ödüllendiremez.
-- Ödeme yöntemi/paket metaverisi bulunur. Stripe `thin` ve `snapshot` webhook rotaları şu an **501 Not Implemented** döndürür; tamamlanmış ödeme entegrasyonu olarak kullanılmamalıdır.
+- Premium web aboneliği için Stripe Checkout ve müşteri portalı desteği bulunur. Cüzdana para yatırma ve cüzdandan para çekme kapalıdır.
+
+### Premium web aboneliğini yapılandırma
+
+Varsayılan değer `STRIPE_MODE=off` olur. Bu durumda ödeme bağlantısı ve webhook istekleri HTTP 503 döndürür. `user.premium_status` yanıtındaki `available` alanı `false` olur. Web uygulaması üyelik durumunu değiştirmez.
+
+1. Önce `go run . -migrate` ile `premium_accounts` tablosunu oluşturun. Eski seed verisine yazılmış test anahtarını Stripe panelinden iptal edin ve önceki kayıtları gözden geçirin. Yeni seed bu anahtarı eklemez. Kod değişikliği eski veritabanı ve Git geçmişindeki kopyaları temizlemez.
+2. Ayrı bir test veritabanında `ENV=test`, `STRIPE_MODE=test` ve `STRIPE_WEB_ORIGIN=http://localhost:5173` kullanın. `STRIPE_SECRET_KEY` sunucunun güvenli ortamından gelmelidir. Üretimde `ENV=production`, `STRIPE_MODE=live` ve HTTPS web adresi gerekir. Test ve canlı müşteri kayıtlarını aynı veritabanında kullanmayın.
+3. `STRIPE_MONTHLY_PRICE_ID` için aylık 11,99 USD, `STRIPE_YEARLY_PRICE_ID` için yıllık 89,99 USD tutarında iki ayrı, etkin, sabit birim fiyat tanımlayın. Sunucu döngüyü, tutarı ve para birimini kontrol eder. [Stripe müşteri portalında](https://docs.stripe.com/customer-management/integrate-customer-portal) iptali ve ödeme yöntemi güncellemeyi açın. Plan değişikliklerini bu iki fiyatla sınırlayın.
+4. `/webhook/gateway/stripe/snapshot` için `STRIPE_SNAPSHOT_SECRET` tanımlayın. `customer.subscription.created`, `.updated`, `.paused`, `.resumed` ve `.deleted` olaylarını seçin. İsteğe bağlı [thin bildirimlerini](https://docs.stripe.com/webhooks/migrate-snapshot-to-thin-events) ayrı bir `STRIPE_THIN_SECRET` ile `/webhook/gateway/stripe/thin` adresine gönderin. Bu hedefte aynı olayların `v1.` önekli karşılıklarını seçin. Proxy, istek gövdesini ve `Stripe-Signature` başlığını değiştirmeden iletmelidir.
+5. Web derlemesinde `VITE_FF_PREMIUM_MEMBERSHIP=true` ayarlayın. Ayarlar → Premium üzerinden Checkout, geri dönüş, ödeme hatası, yenileme ve iptal senaryolarını Stripe test ortamında doğrulayın. Sunucuda sır yönetimi, fiyatlar ve bildirim teslimi doğrulanıncaya kadar canlı tahsilatı açmayın.
+
+`user.premium_link` yalnızca oturum sahibine aittir. `plan` alanı `monthly`, `yearly` veya `portal` olabilir. Bağlantıları günlüklere kaydetmeyin. Yeniden deneme açık oturumu kullanır. Plan değişikliğinde önce açık ödeme sayfası kapatılır. Uygulama dönüşlerinde ve imzalı olaylarda sunucu Stripe üzerinden güncel abonelikleri okur. Yalnızca tanımlı fiyatlardaki `active` ve `trialing` durumları erişim verir. Gecikmiş olaylar önceki durumu geri yüklemez. Sağlayıcı hatası yerel üyeliği silmez.
+
+Hesap silinirken varsa açık ödeme sayfası kapatılır ve web aboneliğinin [dönem sonunda yenilenmemesi](https://docs.stripe.com/billing/subscriptions/cancel) sağlanır. Sağlayıcı doğrulaması başarısız olursa hesap silinmez. Sağlayıcı işlemi ile veritabanı güncellemesi farklı sistemlerdedir. Veritabanı hatasında yenileme durmuş olsa bile hesap kalabilir. Tekrar denemeden önce üyelik durumunu kontrol edin.
 
 ### AI ve entegrasyonlar
 
@@ -409,7 +425,7 @@ Sohbet, yazıyor/okundu durumları, bildirimler, grup katılımcı değişiklikl
 
 ## Medya ve yayınlama
 
-Yüklenen dosyalar `static/uploads` altında saklanır. Büyük multipart dosyaları geçici diske alınır; uygulamada ürün düzeyinde dosya byte sınırı uygulanmaz. Geçici dizin ve upload diskinde yeterli alan olmalıdır. Görseller ve videolar arka planda işlenir; video işleme poster, farklı çözünürlükler ve kısa önizleme üretir.
+S3 depolama için `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` ve `S3_REGION` ayarlarını backend ortamına ekleyin. S3 etkin olduğunda yeni medya ve işlenmiş varyantları bucket içinde saklanır. Bucket özel kalmalı; medya erişimi mevcut API üzerinden yetkilendirilir. Daha önce yerel diske kaydedilmiş medya `static/uploads` üzerinden okunmaya devam eder. S3 ayarları boşken yerel depolama kullanılır. Büyük multipart dosyaları geçici diske alınır; uygulamada ürün düzeyinde dosya byte sınırı uygulanmaz. Geçici dizin ve upload diskinde yeterli alan olmalıdır. Görseller ve videolar arka planda işlenir; video işleme poster, farklı çözünürlükler ve kısa önizleme üretir.
 
 Özel albüm ve sohbet medyasını indiren istekler yetkili bearer token taşımalıdır. Bu alanları doğrudan herkese açık bir statik sunucuyla servis ederek uygulama erişim denetimini atlamayın.
 
@@ -476,7 +492,9 @@ golangci-lint run ./...
 
 Bakım komutları işleri bitirip çıkar; ardından sunucuyu ayrıca başlatın. `-bot` ayrı bir polling sunucusu açmaz, mevcut HTTP webhook akışını kullanır. Normal başlangıçta yapılandırılmış Telegram webhook kaydı da denenir.
 
-Veritabanı kullanan testler için ayrı bir test DB'si ve `DATABASE_URL` hazırlayın; testleri üretim veritabanında çalıştırmayın. CI akışı PostGIS servisi üzerinde migrasyon, seed, lint, build ve test çalıştırır; lint sürümü workflow'da `v2.12.2` olarak sabitlenmiştir.
+**Entegrasyon testleri için yalnızca silinebilir bir PostgreSQL/PostGIS veritabanı kullanın.** Bazı testler tabloları temizler. `DATABASE_URL` değerini bu veritabanına ayarlayın, `go run . -migrate` ile şemayı oluşturun ve `TEST_DATABASE_URL="$DATABASE_URL" go test -count=1 ./...` çalıştırın. `TEST_DATABASE_URL` tanımlanmadığında sohbet, bildirim ve yakın mekân entegrasyon testleri atlanır. S3 testleri ayrıca `S3_TEST_ENDPOINT`, `S3_TEST_BUCKET`, `S3_TEST_ACCESS_KEY` ve `S3_TEST_SECRET_KEY` ile yapılandırılmış bir test depolama alanı gerektirir.
+
+CI akışı geçici PostGIS servisi üzerinde migrasyon, seed, lint, build ve test çalıştırır. Test adımı aynı veritabanını `TEST_DATABASE_URL` üzerinden kullanır. Lint sürümü workflow'da `v2.12.2` olarak sabitlenmiştir.
 
 ## Sorun giderme
 

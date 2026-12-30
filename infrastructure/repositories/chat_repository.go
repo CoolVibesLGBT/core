@@ -1,12 +1,14 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	"core/application/ports"
 	"core/application/types"
 	"core/constants"
 	domainmedia "core/domain/media"
 	"core/helpers"
+	"core/infrastructure/storage"
 	"core/models"
 	"core/models/chat"
 	"core/models/notifications"
@@ -50,7 +52,7 @@ func NewChatRepository(db *gorm.DB, snowFlakeNode *helpers.Node, postRepo *PostR
 
 func activeMessageScope(now time.Time) func(*gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
-		return db.Where("(posts.expires_at IS NULL OR posts.expires_at > ?)", now)
+		return db.Where("posts.scheduled_at IS NULL").Where("(posts.expires_at IS NULL OR posts.expires_at > ?)", now)
 	}
 }
 
@@ -283,7 +285,7 @@ func (r *ChatRepository) chatsByUserIDQuery(ctx context.Context, query ports.Cha
 		Preload("Participants.User.Avatar", chatMediaReadScope).
 		Preload("Participants.User.Avatar.File", chatAvatarFileReadScope).
 		Preload("LastMessage", func(db *gorm.DB) *gorm.DB {
-			return activeMessageScope(now)(db.Where("posts.deleted_at IS NULL"))
+			return visibleChatMessages(activeMessageScope(now)(db.Where("posts.deleted_at IS NULL")), query.UserID, nil)
 		}).
 		Preload("LastMessage.Author", chatUserReadScope).
 		Preload("LastMessage.Attachments", chatAttachmentMediaReadScope).
@@ -349,23 +351,54 @@ func boundedRepositoryChatLimit(limit int) int {
 }
 
 func (r *ChatRepository) GetPrivateChatBetweenUsers(fromUser, toUser uuid.UUID) (*chat.Chat, error) {
-	var chatObj chat.Chat
-	err := r.privateChatBetweenUsersQuery(fromUser, toUser, time.Now()).
-		First(&chatObj).Error
+	var existing *chat.Chat
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := authorizePrivateChatPair(tx, toUser, fromUser); err != nil {
+			return err
+		}
+		var err error
+		existing, err = (&ChatRepository{db: tx}).readPrivateChat(fromUser, toUser)
+		return err
+	})
+	return existing, err
+}
 
+func (r *ChatRepository) readPrivateChat(peer, viewer uuid.UUID) (*chat.Chat, error) {
+	var room chat.Chat
+	err := r.privateChatBetweenUsersQuery(peer, viewer, time.Now()).First(&room).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, chat.ErrChatNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := r.sanitizeMessagesForViewer(postPointers(chatObj.Messages), toUser); err != nil {
+	var member *chat.ChatParticipant
+	for i := range room.Participants {
+		if room.Participants[i].UserID == viewer {
+			member = &room.Participants[i]
+			break
+		}
+	}
+	if member == nil {
+		return nil, chat.ErrNotParticipant
+	}
+	// A chat opened from a profile has the same visibility, expiry and
+	// deletion rules as the message list. Do not mark anything read yet.
+	page := ports.ChatMessageListQuery{UserID: viewer, ChatID: room.ID}
+	if err := r.chatMessagesPageQuery(r.db.Statement.Context, page, member.ClearedAt).
+		Limit(constants.DEFAULT_LIMIT).Find(&room.Messages).Error; err != nil {
 		return nil, err
 	}
-	return &chatObj, nil
+	for i, j := 0, len(room.Messages)-1; i < j; i, j = i+1, j-1 {
+		room.Messages[i], room.Messages[j] = room.Messages[j], room.Messages[i]
+	}
+	if err := r.sanitizeMessagesForViewer(postPointers(room.Messages), viewer); err != nil {
+		return nil, err
+	}
+	return &room, nil
 }
 
-func (r *ChatRepository) privateChatBetweenUsersQuery(fromUser, toUser uuid.UUID, now time.Time) *gorm.DB {
+func (r *ChatRepository) privateChatBetweenUsersQuery(fromUser, toUser uuid.UUID, _ time.Time) *gorm.DB {
 	return r.db.
 		Joins("JOIN chat_participants cp1 ON cp1.chat_id = chats.id AND cp1.left_at IS NULL").
 		Joins("JOIN chat_participants cp2 ON cp2.chat_id = chats.id AND cp2.left_at IS NULL").
@@ -377,13 +410,7 @@ func (r *ChatRepository) privateChatBetweenUsersQuery(fromUser, toUser uuid.UUID
 		Preload("Participants", "left_at IS NULL").
 		Preload("Participants.User", chatUserReadScope).
 		Preload("Participants.User.Avatar", chatMediaReadScope).
-		Preload("Participants.User.Avatar.File", chatAvatarFileReadScope).
-		Preload("Messages", activeMessageScope(now)).
-		Preload("Messages.Author", chatUserReadScope).
-		Preload("Messages.Author.Avatar", chatMediaReadScope).
-		Preload("Messages.Author.Avatar.File", chatAvatarFileReadScope).
-		Preload("Messages.Attachments", chatAttachmentMediaReadScope).
-		Preload("Messages.Attachments.File", chatAttachmentFileReadScope)
+		Preload("Participants.User.Avatar.File", chatAvatarFileReadScope)
 }
 
 func (r *ChatRepository) CreatePrivateChat(fromUser, toUser uuid.UUID) (*chat.Chat, error) {
@@ -401,19 +428,31 @@ func (r *ChatRepository) CreatePrivateChat(fromUser, toUser uuid.UUID) (*chat.Ch
 		UpdatedAt: time.Now(),
 	}
 
-	err := r.db.Create(newChat).Error
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := authorizePrivateChatPair(tx, fromUser, toUser); err != nil {
+			return err
+		}
+		// Two simultaneous starts may both have missed the initial lookup.
+		existing, err := (&ChatRepository{db: tx}).readPrivateChat(toUser, fromUser)
+		if err == nil {
+			newChat = existing
+			return nil
+		}
+		if !errors.Is(err, chat.ErrChatNotFound) {
+			return err
+		}
+		return tx.Create(newChat).Error
+	})
 	if err != nil {
-		fmt.Println(err)
 		return nil, err
 	}
 	return newChat, nil
 }
 
 func (r *ChatRepository) SendTypingEvent(chatID, userID uuid.UUID, _ bool) error {
-	if err := r.ensureActiveParticipant(context.Background(), chatID, userID); err != nil {
-		return err
-	}
-	return nil
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		return authorizeActiveDelivery(tx, chatID, userID)
+	})
 }
 
 func (r *ChatRepository) AddMessageToChat(ctx context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User) (createdPost *post.Post, retErr error) {
@@ -479,7 +518,7 @@ func (r *ChatRepository) AddMessageToChat(ctx context.Context, values map[string
 
 	var creation *contentablePostCreation
 	retErr = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		_, participant, err := loadChatMutationScope(tx, author, chatID)
+		_, participant, err := loadDeliveryScope(tx, author, chatID)
 		if err != nil {
 			return err
 		}
@@ -763,7 +802,7 @@ func (r *ChatRepository) PinMessage(ctx context.Context, authUser *models.User, 
 		return chat.ErrNotParticipant
 	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		entity, _, err := loadChatMutationScope(tx, authUser, chatID)
+		entity, _, err := loadDeliveryScope(tx, authUser, chatID)
 		if err != nil {
 			return err
 		}
@@ -779,7 +818,7 @@ func (r *ChatRepository) UnpinMessage(ctx context.Context, authUser *models.User
 		return chat.ErrNotParticipant
 	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		entity, _, err := loadChatMutationScope(tx, authUser, chatID)
+		entity, _, err := loadDeliveryScope(tx, authUser, chatID)
 		if err != nil {
 			return err
 		}
@@ -835,6 +874,14 @@ func (r *ChatRepository) ListPinnedMessages(ctx context.Context, userID, chatID 
 	return ordered, nil
 }
 
+func cancelPendingDelivery(tx *gorm.DB, actor uuid.UUID, message *post.Post) error {
+	if actor != message.AuthorID {
+		return chat.ErrMessageNotFound
+	}
+	// Unsent messages have no recipient state or unread count to adjust.
+	return tx.Where("id = ? AND author_id = ? AND scheduled_at IS NOT NULL", message.ID, actor).Delete(&post.Post{}).Error
+}
+
 func (r *ChatRepository) DeleteMessageForUser(ctx context.Context, authUser *models.User, chatID, userID, messageID uuid.UUID) error {
 	if !authenticatedChatUser(authUser, userID) {
 		return chat.ErrNotParticipant
@@ -846,6 +893,9 @@ func (r *ChatRepository) DeleteMessageForUser(ctx context.Context, authUser *mod
 		message, err := loadChatMutationMessage(tx, chatID, messageID)
 		if err != nil {
 			return err
+		}
+		if message.ScheduledAt != nil {
+			return cancelPendingDelivery(tx, authUser.ID, message)
 		}
 		_, err = addChatVisibilityFlag(tx, authUser.ID, message.AuthorID, models.EngagementKindMessageDeletedForMe, message.ID, models.EngagementContentableTypeMessage, false)
 		return err
@@ -864,6 +914,9 @@ func (r *ChatRepository) DeleteMessageForAll(ctx context.Context, authUser *mode
 		message, err := loadChatMutationMessage(tx, chatID, messageID)
 		if err != nil {
 			return err
+		}
+		if message.ScheduledAt != nil {
+			return cancelPendingDelivery(tx, authUser.ID, message)
 		}
 		if !chatEntity.CanDeleteMessage(authUser.ID, message.AuthorID, authUser.UserRole, participant.Role) {
 			return chat.ErrPermissionDenied
@@ -1186,7 +1239,7 @@ func (r *ChatRepository) OpenMessage(ctx context.Context, authUser *models.User,
 				return chat.ErrInvalidViewOnce
 			}
 			attachment := message.Attachments[0]
-			data, err := os.ReadFile(attachment.File.StoragePath)
+			data, err := readChatMedia(attachment.File.StoragePath)
 			if err != nil {
 				return constants.ErrViewOnceMediaReadFailed.Format(err)
 			}
@@ -1266,6 +1319,7 @@ func refreshChatLastMessage(tx *gorm.DB, chatID uuid.UUID, now time.Time) error 
 	err := tx.
 		Select("id", "created_at").
 		Where("post_kind = ? AND contentable_type = ? AND contentable_id = ?", post.PostKindMessage, post.PostKindChat, chatID).
+		Where("scheduled_at IS NULL").
 		Where("(expires_at IS NULL OR expires_at > ?)", now).
 		Where("posts.id NOT IN (?)", deletedChatContentIDs(tx, models.EngagementContentableTypeMessage,
 			uuid.Nil, models.EngagementKindMessageDeletedForMe, models.EngagementKindMessageDeletedForAll)).
@@ -1375,7 +1429,8 @@ func (r *ChatRepository) GetUserChatIDsByUserPublicID(userPublicId int64) ([]uui
 		Table("chat_participants AS cp").
 		Select("cp.chat_id").
 		Joins("JOIN users u ON u.id = cp.user_id").
-		Where("u.public_id = ?", userPublicId).
+		Joins("JOIN chats c ON c.id = cp.chat_id").
+		Where("u.public_id = ? AND u.deleted_at IS NULL AND cp.left_at IS NULL AND c.deleted_at IS NULL", userPublicId).
 		Order("cp.id ASC").
 		Scan(&chatIDs).Error
 
@@ -1554,16 +1609,21 @@ func (r *ChatRepository) SendScheduledNow(ctx context.Context, author *models.Us
 	if author == nil {
 		return chat.ErrNotParticipant
 	}
-	result := r.db.WithContext(ctx).Model(&post.Post{}).
-		Where("id = ? AND contentable_id = ? AND author_id = ? AND scheduled_at IS NOT NULL", messageID, chatID, author.ID).
-		Update("scheduled_at", time.Now().UTC())
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return chat.ErrMessageNotFound
-	}
-	return nil
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if _, _, err := loadDeliveryScope(tx, author, chatID); err != nil {
+			return err
+		}
+		result := tx.Model(&post.Post{}).
+			Where("id = ? AND contentable_id = ? AND author_id = ? AND scheduled_at IS NOT NULL AND post_kind = ? AND contentable_type = ?", messageID, chatID, author.ID, post.PostKindMessage, post.PostKindChat).
+			Update("scheduled_at", time.Now().UTC())
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return chat.ErrMessageNotFound
+		}
+		return nil
+	})
 }
 
 // PublishScheduledMessages delivers due scheduled messages: each gets a new
@@ -1578,6 +1638,7 @@ func (r *ChatRepository) PublishScheduledMessages(ctx context.Context, now time.
 		var due []post.Post
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 			Where("post_kind = ? AND contentable_type = ? AND scheduled_at IS NOT NULL AND scheduled_at <= ?", post.PostKindMessage, post.PostKindChat, now).
+			Where("posts.id NOT IN (?)", deletedChatContentIDs(tx, models.EngagementContentableTypeMessage, uuid.Nil, models.EngagementKindMessageDeletedForMe, models.EngagementKindMessageDeletedForAll)).
 			Order("scheduled_at ASC").
 			Limit(limit).
 			Find(&due).Error; err != nil {
@@ -1585,6 +1646,17 @@ func (r *ChatRepository) PublishScheduledMessages(ctx context.Context, now time.
 		}
 		for _, message := range due {
 			if message.ContentableID == nil {
+				continue
+			}
+			if err := authorizeActiveDelivery(tx, *message.ContentableID, message.AuthorID); err != nil {
+				// A rejected delivery must not reappear after a later unblock.
+				// Transient database errors leave the batch intact for retry.
+				if !errors.Is(err, chat.ErrPermissionDenied) && !errors.Is(err, chat.ErrNotParticipant) {
+					return err
+				}
+				if err := tx.Where("id = ? AND scheduled_at IS NOT NULL", message.ID).Delete(&post.Post{}).Error; err != nil {
+					return err
+				}
 				continue
 			}
 			at := now.UTC()
@@ -1631,4 +1703,19 @@ func (r *ChatRepository) PublishScheduledMessages(ctx context.Context, now time.
 		}
 	}
 	return result, nil
+}
+
+func readChatMedia(storagePath string) ([]byte, error) {
+	if !storage.IsRemote(storagePath) {
+		return os.ReadFile(storagePath)
+	}
+	client, err := storage.FromEnv()
+	if err != nil {
+		return nil, err
+	}
+	var buffer bytes.Buffer
+	if err := client.Download(context.Background(), storagePath, &buffer); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
 }

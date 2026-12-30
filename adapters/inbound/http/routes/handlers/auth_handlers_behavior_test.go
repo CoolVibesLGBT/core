@@ -147,6 +147,7 @@ func TestHandleRegisterParsesMultipartAndReturnsToken(t *testing.T) {
 		"domain":         string(models.CoolVibes),
 		"email":          "alice@example.com",
 		"recaptchaToken": "captcha-token",
+		"adult_consent":  "true",
 	}, nil)
 
 	if resp.StatusCode != 200 {
@@ -155,10 +156,7 @@ func TestHandleRegisterParsesMultipartAndReturnsToken(t *testing.T) {
 	if userRepo.created == nil || userRepo.created.PublicID != 777 || userRepo.created.Password != "hashed:secret-123" {
 		t.Fatalf("expected created registered user, got %#v", userRepo.created)
 	}
-	wantCaptchaToken := ""
-	if constants.CAPTCHA_ENABLED {
-		wantCaptchaToken = "captcha-token"
-	}
+	wantCaptchaToken := "captcha-token"
 	if captcha.token != wantCaptchaToken {
 		t.Fatalf("captcha token = %q, want %q", captcha.token, wantCaptchaToken)
 	}
@@ -318,9 +316,9 @@ func assertAuthJSONDoesNotLeak(t *testing.T, encoded []byte, forbiddenValues ...
 
 func stringPointerForAuthTest(value string) *string { return &value }
 
-func TestHandleAuthCheckRejectsStaleSessionWhenFullProfileLoadFails(t *testing.T) {
+func TestHandleAuthCheckRejectsStaleSessionWhenProfileIsGone(t *testing.T) {
 	userID := uuid.New()
-	userRepo := &authHandlerUserRepo{getByIDErr: errors.New("database unavailable")}
+	userRepo := &authHandlerUserRepo{getByIDErr: ports.ErrNotFound}
 	service := usecases.NewUserService(
 		userRepo,
 		&handlerPostRepo{},

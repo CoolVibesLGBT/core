@@ -20,8 +20,26 @@ func profileViewerScope(query *gorm.DB, viewer uuid.UUID) *gorm.DB {
 }
 
 func (r *UserRepository) CanViewUserProfile(ctx context.Context, owner, viewer uuid.UUID) (bool, error) {
+	return canViewProfile(r.db.WithContext(ctx), owner, viewer)
+}
+
+func (r *PrivatePhotoRepository) CanViewUserProfile(ctx context.Context, owner, viewer uuid.UUID) (bool, error) {
+	return canViewProfile(r.db.WithContext(ctx), owner, viewer)
+}
+
+func (r *MediaRepository) CanViewUserProfile(ctx context.Context, owner, viewer uuid.UUID) (bool, error) {
+	return canViewProfile(r.db.WithContext(ctx), owner, viewer)
+}
+
+func canViewProfile(db *gorm.DB, owner, viewer uuid.UUID) (bool, error) {
 	var count int64
-	err := profileViewerScope(r.db.WithContext(ctx).Model(&models.User{}).Table("users"), viewer).Where("users.id = ?", owner).Count(&count).Error
+	query := db.Model(&models.User{}).Table("users").Where("users.id = ?", owner)
+	if viewer == uuid.Nil {
+		query = publicUserVisibilityScope(query)
+	} else {
+		query = profileViewerScope(query, viewer)
+	}
+	err := query.Count(&count).Error
 	return count > 0, err
 }
 

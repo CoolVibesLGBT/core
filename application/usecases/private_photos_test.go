@@ -16,6 +16,10 @@ import (
 	"github.com/google/uuid"
 )
 
+func (r *privatePhotoRepositoryFake) CanViewUserProfile(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return !r.blocked, nil
+}
+
 type privatePhotoRepositoryFake struct {
 	ports.PrivatePhotoRepository
 	users          map[int64]ports.PrivatePhotoUser

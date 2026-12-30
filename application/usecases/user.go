@@ -32,6 +32,7 @@ type UserService struct {
 	engagementRepo           ports.EngagementRepository
 	notificationRepo         ports.NotificationRepository
 	captchaVerifier          ports.CaptchaVerifier
+	captchaRequired          bool
 	passwordHasher           ports.PasswordHasher
 	tokenIssuer              ports.TokenIssuer
 	publicIDGen              ports.PublicIDGenerator
@@ -44,7 +45,12 @@ type UserService struct {
 type UserServiceOption func(*UserService)
 
 func WithCaptchaVerifier(verifier ports.CaptchaVerifier) UserServiceOption {
+	return WithRegistrationCaptcha(true, verifier)
+}
+
+func WithRegistrationCaptcha(required bool, verifier ports.CaptchaVerifier) UserServiceOption {
 	return func(s *UserService) {
+		s.captchaRequired = required
 		s.captchaVerifier = verifier
 	}
 }
@@ -117,6 +123,7 @@ func NewUserService(
 }
 
 type RegisterInput struct {
+	AdultConsent   bool   `form:"adult_consent"`
 	Name           string `form:"name"`     // Profile display name.
 	Nickname       string `form:"nickname"` // Unique username used for sign-in.
 	Password       string `form:"password"`
@@ -144,6 +151,9 @@ func (s *UserService) RegisterUser(ctx context.Context, input RegisterInput) (*m
 		return nil, "", err
 	}
 
+	if !input.AdultConsent {
+		return nil, "", domainuser.ErrAdultConsentRequired
+	}
 	captchaToken := input.RecaptchaToken
 	if captchaToken == "" {
 		captchaToken = input.Captcha
@@ -253,7 +263,7 @@ func (s *UserService) LoginUser(ctx context.Context, input LoginInput) (*models.
 	// Broadcast/system bots are provisioned through trusted workers and must
 	// never gain an interactive session. In particular, a blank bot password
 	// must not be treated as a first-login password setup flow.
-	if !domainuser.CanAuthenticate(domainuser.AccountRole(userObj.UserRole), userObj.IsBot) {
+	if userObj == nil || !domainuser.CanAuthenticate(domainuser.AccountRole(userObj.UserRole), userObj.IsBot) || !domainuser.MeetsMinimumAge(userObj.DateOfBirth, time.Now().UTC()) {
 		return nil, "", ErrInvalidCredentials
 	}
 
@@ -274,13 +284,17 @@ func (s *UserService) LoginUser(ctx context.Context, input LoginInput) (*models.
 }
 
 func (s *UserService) verifyCaptcha(ctx context.Context, token string) (bool, error) {
-	if !constants.CAPTCHA_ENABLED {
+	if !s.captchaRequired {
 		return true, nil
 	}
 	if s.captchaVerifier == nil {
 		return false, ErrCaptchaNotConfigured
 	}
-	return s.captchaVerifier.VerifyCaptcha(ctx, token)
+	valid, err := s.captchaVerifier.VerifyCaptcha(ctx, token)
+	if err != nil {
+		return false, ErrCaptchaUnavailable
+	}
+	return valid, nil
 }
 
 func (s *UserService) hashPassword(password string) (string, error) {
@@ -360,7 +374,15 @@ func (s *UserService) FetchPublicUserProfileByUsername(ctx context.Context, user
 func (s *UserService) FetchUserProfileForViewer(ctx context.Context, username string, viewer *models.User) (*types.PublicUserProfile, error) {
 	if viewer != nil && viewer.ID != uuid.Nil {
 		if reader, ok := s.userRepo.(ports.ViewerUserProfileReader); ok {
-			return reader.FetchUserProfileForViewer(ctx, username, viewer.ID)
+			profile, err := reader.FetchUserProfileForViewer(ctx, username, viewer.ID)
+			if err != nil || profile == nil || int64(profile.PublicID) == viewer.PublicID {
+				return profile, err
+			}
+			// The scoped reader only returns these profiles after verifying
+			// the relationship. Don't expose either member's full follow list.
+			profile.IsFollowedBy = profile.PrivacyLevel == string(constants.PrivacyMutualsOnly)
+			profile.IsFollowing = profile.IsFollowedBy || profile.PrivacyLevel == string(constants.PrivacyFollowersOnly)
+			return profile, nil
 		}
 	}
 	return s.FetchPublicUserProfileByUsername(ctx, username)
@@ -680,7 +702,7 @@ func publicUserProfileFromModel(user *models.User) *types.PublicUserProfile {
 		DisplayName:     user.DisplayName,
 		Bio:             cloneLocalizedString(user.Bio),
 		Website:         user.Website,
-		DateOfBirth:     user.DateOfBirth,
+		Age:             domainuser.PublicAge(user.DateOfBirth, time.Now()),
 		PrivacyLevel:    string(user.PrivacyLevel),
 		IsOnline:        user.IsOnline,
 		IsPremium:       user.IsPremium,
@@ -724,7 +746,13 @@ func AuthUserResponse(user *models.User) *types.AuthUser {
 		selected = []int{}
 	}
 	return &types.AuthUser{
+		HideOnlineStatus:      user.HideOnlineStatus,
+		HideNearby:            user.HideNearby,
+		MuteChatNotifications: user.MuteChatNotifications,
+		MutePushNotifications: user.MutePushNotifications,
+
 		PublicUserProfile:      *profile,
+		DateOfBirth:            user.DateOfBirth,
 		UserRole:               string(user.UserRole),
 		SelectedPreferenceBits: selected,
 	}
@@ -735,6 +763,7 @@ func publicUserSummaryFromModel(user *models.User) types.PublicUserSummary {
 		return types.PublicUserSummary{}
 	}
 	return types.PublicUserSummary{
+		Age:         domainuser.PublicAge(user.DateOfBirth, time.Now()),
 		ID:          types.SnowflakeID(user.PublicID),
 		PublicID:    types.SnowflakeID(user.PublicID),
 		UserName:    user.UserName,
@@ -879,59 +908,10 @@ func (s *UserService) applyFollowIntent(ctx context.Context, followerID, followe
 	}
 
 	if !s.socialNotificationsTransactional() {
-		if transition.Enabled {
-			// Follow started
-			notificationTitleToFollowee := "New Follower"
-			notificationBodyToFollowee := followerUser.UserName + " started following you."
-
-			payloadToFollowee := notifications.NotificationPayload{
-				Title: notificationTitleToFollowee,
-				Body:  notificationBodyToFollowee,
-			}
-			err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, notifications.NotificationTypeFollow, notificationTitleToFollowee, notificationBodyToFollowee, payloadToFollowee)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followeeUser.ID, err)
-			}
-
-			notificationTitleToFollower := "Follow Started"
-			notificationBodyToFollower := "You started following " + followeeUser.UserName + "."
-
-			payloadToFollower := notifications.NotificationPayload{
-				Title: notificationTitleToFollower,
-				Body:  notificationBodyToFollower,
-			}
-			err = s.notificationRepo.SendNotificationToUser(ctx, *followeeUser, *followerUser, notifications.NotificationTypeFollow, notificationTitleToFollower, notificationBodyToFollower, payloadToFollower)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followerUser.ID, err)
-			}
-
-		} else {
-			// Follow stopped
-			notificationTitleToFollowee := "Unfollowed"
-			notificationBodyToFollowee := followerUser.UserName + " unfollowed you."
-
-			payloadToFollowee := notifications.NotificationPayload{
-				Title: notificationTitleToFollowee,
-				Body:  notificationBodyToFollowee,
-			}
-			err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, notifications.NotificationTypeUnFollow, notificationTitleToFollowee, notificationBodyToFollowee, payloadToFollowee)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followeeUser.ID, err)
-			}
-
-			notificationTitleToFollower := "Unfollowed"
-			notificationBodyToFollower := "You unfollowed " + followeeUser.UserName + "."
-
-			payloadToFollower := notifications.NotificationPayload{
-				Title: notificationTitleToFollower,
-				Body:  notificationBodyToFollower,
-			}
-			err = s.notificationRepo.SendNotificationToUser(ctx, *followeeUser, *followerUser, notifications.NotificationTypeUnFollow, notificationTitleToFollower, notificationBodyToFollower, payloadToFollower)
-			if err != nil {
-				fmt.Printf("Failed to send notification to user %d: %v\n", followerUser.ID, err)
-			}
+		kind, payload := notifications.FollowPayload(*followerUser, followeeUser.DefaultLanguage, transition.Enabled)
+		if err := s.notificationRepo.SendNotificationToUser(ctx, *followerUser, *followeeUser, kind, payload.Title, payload.Body, payload); err != nil {
+			fmt.Printf("Failed to send notification to user %s: %v\n", followeeUser.ID, err)
 		}
-
 	}
 
 	if err := s.publishEvent(ctx, domainuser.NewInteractionToggledEvent(followerID, followeeID, domainuser.InteractionFollow, transition.Enabled, time.Now().UTC())); err != nil {
@@ -942,6 +922,11 @@ func (s *UserService) applyFollowIntent(ctx context.Context, followerID, followe
 }
 
 type UpdateUserProfileInput struct {
+	HideOnlineStatus      *bool
+	HideNearby            *bool
+	MuteChatNotifications *bool
+	MutePushNotifications *bool
+
 	UserName                string
 	Password                string
 	CurrentPassword         string
@@ -1037,7 +1022,12 @@ func (s *UserService) UpdateUserProfile(ctx context.Context, authUser models.Use
 		}
 	}
 
-	update := ports.UserProfileUpdate{UserID: authUser.ID, Location: location}
+	update := ports.UserProfileUpdate{UserID: authUser.ID, Location: location,
+		HideOnlineStatus:      input.HideOnlineStatus,
+		HideNearby:            input.HideNearby,
+		MuteChatNotifications: input.MuteChatNotifications,
+		MutePushNotifications: input.MutePushNotifications,
+	}
 	if usernameChanged {
 		update.UserName = &username
 	}
@@ -1314,7 +1304,7 @@ func (s *UserService) ToggleSubscribe(ctx context.Context, authUser models.User,
 	return transition.Enabled, nil
 }
 
-func (s *UserService) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *time.Time, limit int) (items []*notifications.Notification, nextCursor *time.Time, err error) {
+func (s *UserService) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *types.MatchListCursor, limit int) (items []*notifications.Notification, nextCursor *types.MatchListCursor, err error) {
 	return s.userRepo.FetchUserNotifications(ctx, authUser, cursor, limit)
 }
 
@@ -1390,7 +1380,14 @@ func (s *UserService) FetchUserEngagements(ctx context.Context, authUser *models
 }
 
 func (s *UserService) CheckIn(context context.Context, values map[string][]string, files []*domainmedia.UploadedFile, author *models.User, postKind post.PostKind) (*types.PublicPost, error) {
-	_post, err := s.postRepo.CreateContentablePost(context, values, files, author, string(postKind), nil)
+	if postKind != post.PostKindCheckIn {
+		return nil, constants.ErrInvalidInput
+	}
+	fields, err := checkInFields(values)
+	if err != nil {
+		return nil, err
+	}
+	_post, err := s.postRepo.CreateContentablePost(context, fields, files, author, string(postKind), nil)
 	if err != nil {
 		return nil, err
 	}

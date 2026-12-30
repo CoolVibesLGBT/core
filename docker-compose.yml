@@ -34,6 +34,11 @@ services:
       APP_BASE_URL: http://localhost:3001
       RIG_JWT_SECRET: "${RIG_JWT_SECRET:-}"
       USER_JWT_SECRET: "${USER_JWT_SECRET:?set USER_JWT_SECRET to at least 32 bytes}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:-}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:-}"
+      S3_REGION: "${S3_REGION:-us-east-1}"
       STREAM_FOLDER: ./.streams
       DEBUG_MODE: "true"
       API_URL: http://localhost:1337

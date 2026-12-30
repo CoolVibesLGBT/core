@@ -12,6 +12,7 @@ import (
 	"log"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 // TranslationMap map[string]Translation
@@ -84,7 +85,7 @@ func HandleVapidSubscribe(service *usecases.SystemService) fiber.Handler {
 
 		// subscription JSON stringini al
 		subscriptionJsonArr := form.Value["subscriptions"]
-		if len(subscriptionJsonArr) == 0 || subscriptionJsonArr[0] == "" {
+		if len(subscriptionJsonArr) != 1 || subscriptionJsonArr[0] == "" || len(subscriptionJsonArr[0]) > 8192 {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidForm)
 		}
 		subscriptionJson := subscriptionJsonArr[0]
@@ -94,6 +95,14 @@ func HandleVapidSubscribe(service *usecases.SystemService) fiber.Handler {
 			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidForm)
 		}
 
+		// Never trust a session identifier supplied in browser JSON.
+		newSub.SessionKey = middleware.GetSession(c).Key()
+		if newSub.SessionKey == "" {
+			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
+		}
+		if !usecases.ValidPushSubscription(newSub) {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidForm)
+		}
 		if err := service.SaveVapidSubscription(c.Context(), authUser.ID, newSub); err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrVapidSubscriptionFailed)
 		}
@@ -121,8 +130,12 @@ func HandleGetNotifications(s *usecases.NotificationsService) fiber.Handler {
 			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrNotificationsFetchFailed)
 		}
 
+		inbox := make([]usecases.NotificationView, 0, len(notifications))
+		for _, item := range notifications {
+			inbox = append(inbox, usecases.InboxNotification(&item, authUser.PublicID))
+		}
 		return utils.SendSuccess(c, fiber.StatusOK, fiber.Map{
-			"notifications": notifications,
+			"notifications": inbox,
 		})
 	}
 }
@@ -140,5 +153,34 @@ func HandleFetchPaymentMethods(service *usecases.SystemService) fiber.Handler {
 		}
 
 		return utils.SendSuccessWithMessage(c, fiber.StatusOK, pm, "Payment method fetched successfully")
+	}
+}
+
+// HandleMarkNotificationsSeen accepts exactly one UUID or an explicit all=true.
+// The owner is always taken from the authenticated session.
+func HandleMarkNotificationsSeen(s *usecases.NotificationsService) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		actor, ok := middleware.GetAuthenticatedUser(c)
+		if !ok || actor == nil || actor.ID == uuid.Nil {
+			return utils.SendError(c, fiber.StatusUnauthorized, constants.ErrUnauthorized)
+		}
+		rawID, rawAll := requestField(c, "notification_id"), requestField(c, "all")
+		all := rawAll == "true"
+		var id uuid.UUID
+		var err error
+		if !all {
+			id, err = uuid.Parse(rawID)
+		}
+		if err != nil || (all && rawID != "") || (!all && (id == uuid.Nil || (rawAll != "" && rawAll != "false"))) {
+			return utils.SendError(c, fiber.StatusBadRequest, constants.ErrInvalidInput)
+		}
+		updated, err := s.MarkRead(c.Context(), actor.ID, id, all)
+		if errors.Is(err, ports.ErrNotFound) {
+			return utils.SendError(c, fiber.StatusNotFound, constants.ErrNotFound)
+		}
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, constants.ErrInternalServer)
+		}
+		return utils.SendSuccess(c, fiber.StatusOK, fiber.Map{"is_read": true, "updated": updated})
 	}
 }

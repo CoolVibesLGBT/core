@@ -10,7 +10,7 @@ func TestNewRegistrationNormalizesAndValidates(t *testing.T) {
 	registration, err := NewRegistration(RegistrationInput{
 		Name:     "  Ersan  ",
 		Nickname: "CoolUser",
-		Password: "Secret",
+		Password: "Secret-123",
 		Domain:   "www.coolvibes.app/",
 		Email:    "USER@Example.COM",
 	})
@@ -24,8 +24,8 @@ func TestNewRegistrationNormalizesAndValidates(t *testing.T) {
 	if registration.Nickname != "cooluser" {
 		t.Fatalf("Nickname = %q, want %q", registration.Nickname, "cooluser")
 	}
-	if registration.Password != "Secret" {
-		t.Fatalf("Password = %q, want %q", registration.Password, "Secret")
+	if registration.Password != "Secret-123" {
+		t.Fatalf("Password = %q, want %q", registration.Password, "Secret-123")
 	}
 	if registration.Domain != CoolVibes {
 		t.Fatalf("Domain = %q, want %q", registration.Domain, CoolVibes)
@@ -175,6 +175,7 @@ func TestNewRegistrationAcceptsValidNicknames(t *testing.T) {
 			_, err := NewRegistration(RegistrationInput{
 				Name:     "Test User",
 				Nickname: nickname,
+				Password: "Secret-123",
 				Domain:   "coolvibes.app",
 			})
 			if err != nil {

@@ -60,13 +60,9 @@ func TestProfileVisitNotificationOnceIntegration(t *testing.T) {
 func TestProfileVisitNotificationFailureRollsBackIntegration(t *testing.T) {
 	db := socialGraphIntegrationDB(t)
 	viewer, target := privatePhotoTestUsers(t, db)
-	if err := db.Exec("DROP TABLE notification_deliveries").Error; err != nil {
-		t.Fatal(err)
-	}
+	rejectNotificationDeliveries(t, db)
 	_, err := NewEngagementRepository(db).RecordViewOnce(context.Background(), viewer.ID, target.ID, models.EngagementKindViewReceived, target.ID, models.EngagementContentableTypeUser)
-	if err == nil {
-		t.Fatal("expected queue failure")
-	}
+	requireDeliveryRejection(t, err)
 	for _, model := range []any{&notifications.Notification{}, &models.EngagementDetail{}} {
 		var count int64
 		if err := db.Model(model).Count(&count).Error; err != nil || count != 0 {

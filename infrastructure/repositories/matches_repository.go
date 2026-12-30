@@ -342,6 +342,7 @@ const matchPublicUserProjection = `
 	users.user_name,
 	users.display_name,
 	users.bio,
+    users.date_of_birth,
 	users.is_online,
 	profile_location.display AS location_display,
 	profile_location.city AS location_city,
@@ -356,6 +357,7 @@ const unseenPublicUserProjection = `
 	users.user_name,
 	users.display_name,
 	users.bio,
+    users.date_of_birth,
 	users.is_online,
 	profile_location.display AS location_display,
 	profile_location.city AS location_city,
@@ -505,11 +507,11 @@ func (m *MatchesRepository) GetUnseenUsers(
 		return nil, err
 	}
 	query = publicUserVisibilityScope(userBlockScope(query, userID, "users")).Model(&models.User{})
-	ids, err := rankMatchingUsers(query, principal, criteria, limit)
+	ranked, err := rankedMatchingPage(query, principal, criteria, limit)
 	if err != nil {
 		return nil, err
 	}
-	return matchingSummaryPage(m.db.WithContext(ctx), userID, ids)
+	return matchingSummaryPage(m.db.WithContext(ctx), userID, ranked)
 }
 
 func (m *MatchesRepository) GetPassesAfter(

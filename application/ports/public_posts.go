@@ -17,9 +17,9 @@ type PublicPostCollectionReader interface {
 type PublicPostReader interface {
 	FindPublicPostByIDIncludingUnpublished(id uuid.UUID) (*types.PublicPost, error)
 	FetchPublicPostsByKind(filters types.Filter) (types.PublicPostPage, error)
-	FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error)
+	FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error)
 	FindPublicPostBySlug(filters types.Filter) (*types.PublicPost, error)
-	FindPublicPostByPublicID(id int64) (*types.PublicPost, error)
+	FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error)
 	FetchPublicTimeline(filters types.Filter) (types.PublicPostPage, error)
 	SearchPublicPosts(filters types.Filter) (types.PublicPostPage, error)
 	FetchPublicUserPosts(userID uuid.UUID, filters types.Filter) ([]types.PublicPost, error)

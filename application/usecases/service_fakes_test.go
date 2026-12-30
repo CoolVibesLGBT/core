@@ -127,7 +127,7 @@ type fakeUserRepository struct {
 	fetchLiveFilter     types.Filter
 	fetchLiveUsers      []*models.User
 	notifications       []*notifications.Notification
-	nextNotification    *time.Time
+	nextNotification    *types.MatchListCursor
 	referralReferrerID  uuid.UUID
 	referralReferredID  uuid.UUID
 	referralReward      decimal.Decimal
@@ -346,7 +346,7 @@ func (r *fakeUserRepository) GetUsersStartingWith(letter string, limit int) ([]m
 	return r.usersStartingWith, nil
 }
 
-func (r *fakeUserRepository) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *time.Time, limit int) ([]*notifications.Notification, *time.Time, error) {
+func (r *fakeUserRepository) FetchUserNotifications(ctx context.Context, authUser *models.User, cursor *types.MatchListCursor, limit int) ([]*notifications.Notification, *types.MatchListCursor, error) {
 	return r.notifications, r.nextNotification, nil
 }
 
@@ -448,11 +448,13 @@ func (r *fakeEngagementRepository) GetEngagements(ctx context.Context, contentab
 
 type fakeNotificationRepository struct {
 	ports.NotificationRepository
-	sent []string
+	sent       []string
+	recipients []int64
 }
 
 func (r *fakeNotificationRepository) SendNotificationToUser(ctx context.Context, sender models.User, receiver models.User, notificationType string, notificationTitle string, notificationMessage string, payload notifications.NotificationPayload) error {
 	r.sent = append(r.sent, notificationType)
+	r.recipients = append(r.recipients, receiver.PublicID)
 	return nil
 }
 
@@ -525,7 +527,7 @@ func (r *fakePostRepository) CreateContentablePost(ctx context.Context, values m
 	return &post.Post{ID: r.createdPostID, PostKind: post.PostKind(contentableType)}, nil
 }
 
-func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost, error) {
+func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID, viewer *types.Actor) (*types.PublicPost, error) {
 	if r.getPostByID != nil {
 		return r.getPostByID, nil
 	}
@@ -537,7 +539,7 @@ func (r *fakePostRepository) FindPublicPostByID(id uuid.UUID) (*types.PublicPost
 }
 
 func (r *fakePostRepository) FindPublicPostByIDIncludingUnpublished(id uuid.UUID) (*types.PublicPost, error) {
-	return r.FindPublicPostByID(id)
+	return r.FindPublicPostByID(id, nil)
 }
 
 func (r *fakePostRepository) FindPublicPostBySlug(filters types.Filter) (*types.PublicPost, error) {
@@ -548,7 +550,7 @@ func (r *fakePostRepository) FindPublicPostBySlug(filters types.Filter) (*types.
 	return &types.PublicPost{Slug: filters.Slug}, nil
 }
 
-func (r *fakePostRepository) FindPublicPostByPublicID(id int64) (*types.PublicPost, error) {
+func (r *fakePostRepository) FindPublicPostByPublicID(id int64, viewer *types.Actor) (*types.PublicPost, error) {
 	r.getPostByPublicIDArg = id
 	if r.getPostByPublicID != nil {
 		return r.getPostByPublicID, nil

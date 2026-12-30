@@ -61,7 +61,6 @@ func (s *ChatService) SendTypingEvent(chatID uuid.UUID, user *models.User, typin
 		log.Printf("Error marshalling typing event: %v", err)
 		return err
 	}
-	log.Printf("User %s is typing in chat %s: %v", user.ID, chatID, typing)
 	err = s.socketService.BroadcastToRoom("/", chatID.String(), "chat", string(jsonMessage))
 
 	if err != nil {

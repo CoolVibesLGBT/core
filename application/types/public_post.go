@@ -65,7 +65,7 @@ type PublicPostAuthor struct {
 	DisplayName     string            `json:"displayname"`
 	Bio             map[string]string `json:"bio,omitempty"`
 	Website         string            `json:"website,omitempty"`
-	DateOfBirth     *time.Time        `json:"date_of_birth,omitempty"`
+	Age             int               `json:"age,omitempty"`
 	PrivacyLevel    string            `json:"privacy_level"`
 	IsOnline        bool              `json:"is_online"`
 	IsPremium       bool              `json:"is_premium"`

@@ -3,7 +3,9 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -152,11 +154,7 @@ func TestHandlePostTipMapsExpectedFinancialErrors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer func() {
-				if err := response.Body.Close(); err != nil {
-					t.Errorf("close response body: %v", err)
-				}
-			}()
+			defer closeHandlerResponse(t, response)
 			if response.StatusCode != test.status {
 				t.Fatalf("status %d, want %d", response.StatusCode, test.status)
 			}
@@ -166,6 +164,74 @@ func TestHandlePostTipMapsExpectedFinancialErrors(t *testing.T) {
 			}
 			if strings.Contains(string(body), "sensitive database detail") {
 				t.Fatal("database details leaked")
+			}
+		})
+	}
+}
+
+func TestTipFormReceiptAndAmbiguousInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		amounts []string
+		header  string
+		status  int
+	}{
+		{"valid", []string{"2.50"}, "", http.StatusOK},
+		{"amount repeated", []string{"2.50", "3.50"}, "", http.StatusBadRequest},
+		{"conflicting retry keys", []string{"2.50"}, "other-key", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &tipHandlerPostRepository{}
+			service := usecases.NewPostService(&handlerUserRepo{}, repo, &handlerMediaRepo{})
+			app := fiber.New()
+			app.Post("/", func(c fiber.Ctx) error {
+				c.Locals("authenticatedUser", &models.User{ID: uuid.New(), PublicID: 10})
+				return HandlePostTip(service)(c)
+			})
+			var buf bytes.Buffer
+			form := multipart.NewWriter(&buf)
+			for key, value := range map[string]string{"post_id": "9223372036854775807", "idempotency_key": "cv-tip-demo"} {
+				if err := form.WriteField(key, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, amount := range tc.amounts {
+				if err := form.WriteField("amount", amount); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := form.Close(); err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/", &buf)
+			request.Header.Set(fiber.HeaderContentType, form.FormDataContentType())
+			if tc.header != "" {
+				request.Header.Set("Idempotency-Key", tc.header)
+			}
+			response, err := app.Test(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer closeHandlerResponse(t, response)
+			if response.StatusCode != tc.status {
+				t.Fatalf("got %d, want %d", response.StatusCode, tc.status)
+			}
+			if tc.status != http.StatusOK {
+				if repo.postID != 0 {
+					t.Fatal("ambiguous payment reached repository")
+				}
+				return
+			}
+			var receipt struct {
+				Data map[string]string `json:"data"`
+			}
+			if err := json.NewDecoder(response.Body).Decode(&receipt); err != nil {
+				t.Fatal(err)
+			}
+			for key, expected := range map[string]string{"post_id": "9223372036854775807", "amount": "2.5", "balance": "8", "idempotency_key": "cv-tip-demo"} {
+				if receipt.Data[key] != expected {
+					t.Errorf("%s got %q, want %q", key, receipt.Data[key], expected)
+				}
 			}
 		})
 	}

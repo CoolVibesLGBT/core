@@ -5,13 +5,62 @@ import (
 	"core/application/types"
 	"core/constants"
 	"core/models"
+	"core/models/media"
 	"core/models/post"
+	modelutils "core/models/utils"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm/clause"
 )
+
+func TestVibesPagesOnlyPostsWithPublicVisualMedia(t *testing.T) {
+	db := privatePhotoIntegrationDB(t)
+	if err := db.AutoMigrate(&post.Post{}); err != nil {
+		t.Fatal(err)
+	}
+	author, _ := privatePhotoTestUsers(t, db)
+	createPost := func(publicID int64, mimeType string, publicMedia bool) {
+		t.Helper()
+		entry := post.Post{ID: uuid.New(), PublicID: publicID, AuthorID: author.ID, PostKind: post.PostKindPost, Domain: models.CoolVibes, Published: true}
+		if err := db.Omit(clause.Associations).Create(&entry).Error; err != nil {
+			t.Fatal(err)
+		}
+		if mimeType == "" {
+			return
+		}
+		file := modelutils.FileMetadata{ID: uuid.New(), MimeType: mimeType, URL: "/fixture", StoragePath: "/fixture", Name: "fixture"}
+		if err := db.Create(&file).Error; err != nil {
+			t.Fatal(err)
+		}
+		attachment := media.Media{ID: uuid.New(), PublicID: publicID, OwnerID: entry.ID, OwnerType: media.OwnerPost, UserID: author.ID, FileID: file.ID, Role: media.RolePost, IsPublic: publicMedia}
+		if err := db.Omit(clause.Associations).Create(&attachment).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	createPost(100, "image/jpeg", true)
+	createPost(101, "video/mp4", true)
+	createPost(102, "image/png", false)
+	createPost(103, "audio/mp4", true)
+	createPost(104, "", false)
+
+	repo := &PostRepository{db: db}
+	cursor := int64(101)
+	expectedCursor, err := types.NewPublicIDCursor(cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := repo.GetTimelineVibes(types.Filter{Limit: 1})
+	if err != nil || len(first.Posts) != 1 || first.Posts[0].PublicID != cursor || first.Cursor == nil || *first.Cursor != *expectedCursor {
+		t.Fatalf("first Vibes page returned %d posts or an unexpected ID or cursor: %v", len(first.Posts), err)
+	}
+	next, err := repo.GetTimelineVibes(types.Filter{Cursor: &cursor, Limit: 1})
+	if err != nil || len(next.Posts) != 1 || next.Posts[0].PublicID != 100 {
+		t.Fatalf("next Vibes page returned %d posts or an unexpected ID: %v", len(next.Posts), err)
+	}
+}
 
 func TestPublicPostReadsExcludeHiddenPosts(t *testing.T) {
 	db := eventRSVPIntegrationDB(t)

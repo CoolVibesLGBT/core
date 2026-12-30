@@ -23,6 +23,12 @@ type NotificationRepository struct {
 	db               *gorm.DB
 	snowFlakeNode    *helpers.Node
 	newWebPushSender webPushSenderFactory
+	publishInbox     func(recipient int64, kind string)
+}
+
+// SetInboxPublisher wires the optional realtime transport before workers start.
+func (r *NotificationRepository) SetInboxPublisher(publish func(recipient int64, kind string)) {
+	r.publishInbox = publish
 }
 
 func (r *NotificationRepository) DB() *gorm.DB {
@@ -170,6 +176,9 @@ func (r *NotificationRepository) SendNotificationToUser(ctx context.Context, sen
 }
 
 func decodePushSubscriptions(raw []byte) ([]models.Subscription, error) {
+	if strings.TrimSpace(string(raw)) == "null" {
+		return nil, nil
+	}
 	items, err := helpers.DecodeJSONItems(raw)
 	if err != nil {
 		return nil, err
@@ -195,13 +204,20 @@ func decodePushSubscriptions(raw []byte) ([]models.Subscription, error) {
 	return subscriptions, nil
 }
 
+func isChatAlert(kind string) bool {
+	return kind == notifications.NotificationTypeChatMessage || kind == notifications.NotificationTypeChatGroupAdded || kind == notifications.NotificationTypeMessageRead
+}
+
 func (r *NotificationRepository) FetchAndMarkShownNotifications(ctx context.Context, userID uuid.UUID, limit int) ([]notifications.Notification, error) {
 	items := make([]notifications.Notification, 0)
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Lock selection and acknowledgement together; concurrent polls claim
 		// disjoint rows instead of showing the same notification twice.
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where("user_id = ? AND is_shown = FALSE AND deleted_at IS NULL", userID).
+		recipient := repositorySubquery(tx).Model(&models.User{}).Select("id").Where("id = ? AND mute_push_notifications = FALSE", userID)
+		chatRecipient := repositorySubquery(tx).Model(&models.User{}).Select("id").Where("id = ? AND mute_chat_notifications = FALSE", userID)
+		if err := visibleNotifications(tx, userID).Where("user_id IN (?)", recipient).
+			Where("(type NOT IN ? OR user_id IN (?))", []string{notifications.NotificationTypeChatMessage, notifications.NotificationTypeChatGroupAdded, notifications.NotificationTypeMessageRead}, chatRecipient).Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+			Where("is_shown = FALSE AND is_read = FALSE").
 			Order("created_at DESC, id DESC").Limit(normalizedMatchLimit(limit)).Find(&items).Error; err != nil {
 			return err
 		}
@@ -223,16 +239,39 @@ func (r *NotificationRepository) FetchAndMarkShownNotifications(ctx context.Cont
 	return items, nil
 }
 
-func (r *NotificationRepository) MarkNotificationAsRead(notificationID string) error {
-	id, err := uuid.Parse(notificationID)
-	if err != nil {
-		return err
+// Keep the inbox and one-shot browser delivery consistent after a block.
+func visibleNotifications(db *gorm.DB, userID uuid.UUID) *gorm.DB {
+	blocked := userRelationshipTargets(db, userID, models.EngagementKindBlocking, false)
+	blocking := userRelationshipTargets(db, userID, models.EngagementKindBlocking, true)
+	return db.Model(&notifications.Notification{}).
+		Where("user_id = ? AND deleted_at IS NULL", userID).
+		Where("(sender_id IS NULL OR (sender_id NOT IN (?) AND sender_id NOT IN (?)))", blocked, blocking)
+}
+
+func (r *NotificationRepository) MarkNotificationAsRead(ctx context.Context, userID, notificationID uuid.UUID, all bool) (int64, error) {
+	if userID == uuid.Nil || all != (notificationID == uuid.Nil) {
+		return 0, ports.ErrNotFound
 	}
-	now := time.Now()
-	return r.db.Model(&notifications.Notification{}).
-		Where("id = ?", id).
-		Updates(map[string]interface{}{
-			"is_read": true,
-			"read_at": now,
-		}).Error
+	scope := func() *gorm.DB {
+		q := visibleNotifications(r.db.WithContext(ctx), userID)
+		if !all {
+			q = q.Where("id = ?", notificationID)
+		}
+		return q
+	}
+	// A repeated acknowledgement must preserve the original read timestamp.
+	result := scope().Where("is_read = FALSE").Updates(map[string]any{
+		"is_read": true, "read_at": time.Now().UTC(),
+	})
+	if result.Error != nil || all || result.RowsAffected != 0 {
+		return result.RowsAffected, result.Error
+	}
+	var count int64
+	if err := scope().Where("is_read = TRUE").Count(&count).Error; err != nil {
+		return 0, err
+	}
+	if count == 0 {
+		return 0, ports.ErrNotFound
+	}
+	return 0, nil
 }

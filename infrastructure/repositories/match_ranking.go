@@ -6,10 +6,12 @@ import (
 	domainuser "core/domain/user"
 	"core/models"
 	modelutils "core/models/utils"
+	"errors"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -53,6 +55,46 @@ func matchingInterests(user models.User) []string {
 	}
 	return values
 }
+
+// Only the public-interest catalog can contribute to compatibility.
+// Attribute and fantasy bits can encode sensitive personal information.
+func matchInterestBits(catalog models.PreferencesData) map[int]string {
+	indices := make(map[int]string)
+	for _, category := range catalog.Interests {
+		for _, item := range category.Items {
+			if item.BitIndex >= 0 && item.BitIndex <= 1_000_000 {
+				indices[int(item.BitIndex)] = "interest:" + strconv.FormatInt(item.BitIndex, 10)
+			}
+		}
+	}
+	// Exclude collisions in malformed catalogs, too.
+	for _, groups := range [][]models.PreferenceCategory{catalog.Attributes, catalog.Fantasies} {
+		for _, category := range groups {
+			for _, item := range category.Items {
+				delete(indices, int(item.BitIndex))
+			}
+		}
+	}
+	return indices
+}
+
+func matchInterestsWithCatalog(user models.User, indices map[int]string) []string {
+	values := matchingInterests(user)
+	if len(indices) == 0 || user.PreferencesFlags == "" {
+		return values
+	}
+	bits, err := domainuser.PreferenceFlags(user.PreferencesFlags).SelectedBits()
+	if err != nil {
+		return values
+	}
+	for _, bit := range bits {
+		if tag, ok := indices[bit]; ok {
+			values = append(values, tag)
+		}
+	}
+	return values
+}
+
 func matchingCoordinates(location *modelutils.Location) *domainuser.Coordinates {
 	if location == nil || location.Latitude == nil || location.Longitude == nil {
 		return nil
@@ -90,16 +132,24 @@ func matchingAgeAllowed(birth *time.Time, criteria domainuser.MatchCriteria, now
 
 // Scan score inputs in bounded GORM batches and retain only the best page.
 // The score comes from the domain policy, not a second SQL implementation.
-func rankMatchingUsers(query *gorm.DB, principal models.User, criteria domainuser.MatchCriteria, limit int) ([]uuid.UUID, error) {
+func rankedMatchingPage(query *gorm.DB, principal models.User, criteria domainuser.MatchCriteria, limit int) ([]rankedMatch, error) {
 	if limit <= 0 {
-		return []uuid.UUID{}, nil
+		return []rankedMatch{}, nil
 	}
 	best := &matchHeap{}
 	heap.Init(best)
-	principalInterests := matchingInterests(principal)
+	var indices map[int]string
+	if principal.PreferencesFlags != "" {
+		catalog, err := preferenceCatalog(repositorySubquery(query))
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+		indices = matchInterestBits(catalog)
+	}
+	principalInterests := matchInterestsWithCatalog(principal, indices)
 	principalCoordinates := matchingCoordinates(principal.Location)
 	now := time.Now().UTC()
-	scoreQuery := query.Select("users.id", "users.public_id", "users.is_online", "users.date_of_birth", "users.languages", "users.hobbies", "users.movies_genres", "users.tv_shows_genres", "users.theater_genres", "users.cinema_genres", "users.art_interests", "users.entertainment")
+	scoreQuery := query.Select("users.id", "users.public_id", "users.is_online", "users.hide_nearby", "users.date_of_birth", "users.preferences_flags", "users.languages", "users.hobbies", "users.movies_genres", "users.tv_shows_genres", "users.theater_genres", "users.cinema_genres", "users.art_interests", "users.entertainment")
 	var batch []models.User
 	err := scoreQuery.FindInBatches(&batch, 200, func(tx *gorm.DB, _ int) error {
 		ids := make([]uuid.UUID, len(batch))
@@ -117,14 +167,17 @@ func rankMatchingUsers(query *gorm.DB, principal models.User, criteria domainuse
 			}
 		}
 		for _, candidate := range batch {
-			if !matchingAgeAllowed(candidate.DateOfBirth, criteria, now) {
+			if !domainuser.MeetsMinimumAge(candidate.DateOfBirth, now) || !matchingAgeAllowed(candidate.DateOfBirth, criteria, now) {
 				continue
 			}
-			distance := matchingDistance(principalCoordinates, coordinates[candidate.ID])
+			var distance *float64
+			if !candidate.HideNearby && !principal.HideNearby {
+				distance = matchingDistance(principalCoordinates, coordinates[candidate.ID])
+			}
 			if criteria.MaxDistanceKM != nil && (distance == nil || *distance > *criteria.MaxDistanceKM) {
 				continue
 			}
-			rank := rankedMatch{id: candidate.ID, publicID: candidate.PublicID, online: candidate.IsOnline, score: domainuser.MatchCompatibility(principalInterests, matchingInterests(candidate), principal.Languages, candidate.Languages, distance)}
+			rank := rankedMatch{id: candidate.ID, publicID: candidate.PublicID, online: candidate.IsOnline, score: domainuser.MatchCompatibility(principalInterests, matchInterestsWithCatalog(candidate, indices), principal.Languages, candidate.Languages, distance)}
 			if best.Len() < limit {
 				heap.Push(best, rank)
 			} else if matchIsWorse((*best)[0], rank) {
@@ -138,14 +191,14 @@ func rankMatchingUsers(query *gorm.DB, principal models.User, criteria domainuse
 		return nil, err
 	}
 	sort.Slice(*best, func(i, j int) bool { return matchIsWorse((*best)[j], (*best)[i]) })
-	ids := make([]uuid.UUID, len(*best))
-	for i, entry := range *best {
-		ids[i] = entry.id
-	}
-	return ids, nil
+	return *best, nil
 }
 
-func matchingSummaryPage(db *gorm.DB, actor uuid.UUID, ids []uuid.UUID) ([]types.PublicUserSummary, error) {
+func matchingSummaryPage(db *gorm.DB, actor uuid.UUID, ranked []rankedMatch) ([]types.PublicUserSummary, error) {
+	ids := make([]uuid.UUID, len(ranked))
+	for i, match := range ranked {
+		ids[i] = match.id
+	}
 	if len(ids) == 0 {
 		return []types.PublicUserSummary{}, nil
 	}
@@ -155,21 +208,17 @@ func matchingSummaryPage(db *gorm.DB, actor uuid.UUID, ids []uuid.UUID) ([]types
 		return nil, err
 	}
 	// Reapply the computed order after loading only the public response fields.
-	var order []models.User
-	if err := db.Model(&models.User{}).Select("id", "public_id").Where("id IN ?", ids).Find(&order).Error; err != nil {
-		return nil, err
-	}
-	publicIDs := make(map[uuid.UUID]int64, len(order))
-	for _, user := range order {
-		publicIDs[user.ID] = user.PublicID
-	}
 	summaries := make(map[int64]types.PublicUserSummary, len(rows))
 	for _, row := range rows {
 		summaries[row.PublicID] = row.summaryView()
 	}
 	result := make([]types.PublicUserSummary, 0, len(ids))
-	for _, id := range ids {
-		if row, ok := summaries[publicIDs[id]]; ok {
+	for _, entry := range ranked {
+		if row, ok := summaries[entry.publicID]; ok {
+			percent := int(math.Round(entry.score))
+			if percent > 0 {
+				row.Compatibility = &percent
+			}
 			result = append(result, row)
 		}
 	}

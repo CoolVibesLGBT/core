@@ -264,6 +264,14 @@ func TestGORMResourceLockSerializesFirstWritersAndRollsBackIntegration(t *testin
 }
 
 func TestGORMMatchingRanksAcrossBatchesAndAppliesCriteriaIntegration(t *testing.T) {
+	rankMatchingUsers := func(query *gorm.DB, principal models.User, criteria domainuser.MatchCriteria, limit int) ([]uuid.UUID, error) {
+		rows, err := rankedMatchingPage(query, principal, criteria, limit)
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = row.id
+		}
+		return ids, err
+	}
 	db := socialGraphIntegrationDB(t)
 	principal := models.User{Hobbies: pq.StringArray{"MUSIC"}, Languages: pq.StringArray{"en"}}
 	candidates := make([]models.User, 205)
@@ -319,17 +327,18 @@ func TestGORMPostTreePreservesVisibilityAndTerminatesCyclesIntegration(t *testin
 		t.Fatal(err)
 	}
 	root, child, hidden, grandchild := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	author, _ := privatePhotoTestUsers(t, db)
 	rows := []post.Post{
-		{ID: root, PublicID: 1, PostKind: post.PostKindPost, Published: true},
-		{ID: child, PublicID: 2, ParentID: &root, PostKind: post.PostKindStatus, Published: true},
-		{ID: hidden, PublicID: 3, ParentID: &root, PostKind: post.PostKindStatus, Published: false},
-		{ID: grandchild, PublicID: 4, ParentID: &hidden, PostKind: post.PostKindStatus, Published: true},
+		{AuthorID: author.ID, ID: root, PublicID: 1, PostKind: post.PostKindPost, Published: true},
+		{AuthorID: author.ID, ID: child, PublicID: 2, ParentID: &root, PostKind: post.PostKindStatus, Published: true},
+		{AuthorID: author.ID, ID: hidden, PublicID: 3, ParentID: &root, PostKind: post.PostKindStatus, Published: false},
+		{AuthorID: author.ID, ID: grandchild, PublicID: 4, ParentID: &hidden, PostKind: post.PostKindStatus, Published: true},
 	}
 	if err := db.Omit(clause.Associations).Create(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, all := range []bool{false, true} {
-		got, err := postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), all)
+		got, err := postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), all, uuid.Nil)
 		want := 2
 		if all {
 			want = 4
@@ -341,14 +350,14 @@ func TestGORMPostTreePreservesVisibilityAndTerminatesCyclesIntegration(t *testin
 	if err := db.Model(&post.Post{}).Where("id = ?", root).UpdateColumn("parent_id", child).Error; err != nil {
 		t.Fatal(err)
 	}
-	got, err := postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), false)
+	got, err := postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), false, uuid.Nil)
 	if err != nil || len(got) != 2 {
 		t.Fatalf("cyclic tree=%v err=%v", got, err)
 	}
 	if err := db.Delete(&post.Post{}, "id = ?", root).Error; err != nil {
 		t.Fatal(err)
 	}
-	got, err = postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), true)
+	got, err = postTreeIDs(db, db.Model(&post.Post{}).Where("id = ?", root), true, uuid.Nil)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("deleted root tree=%v err=%v", got, err)
 	}
