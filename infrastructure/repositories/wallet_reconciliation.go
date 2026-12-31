@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"core/constants"
 	"core/models/payment"
 	"errors"
 	"log"
@@ -93,7 +94,7 @@ func (c *financialCheck) scan(ctx context.Context, source FinanceHistory, kind s
 			return err
 		}
 		if h.Total == nil || h.Limit < 1 || h.Page != page || total >= 0 && total != *h.Total {
-			return errors.New("inconsistent history size")
+			return constants.ErrWalletHistorySizeInconsistent
 		}
 		total = *h.Total
 		before := len(seen)
@@ -101,7 +102,7 @@ func (c *financialCheck) scan(ctx context.Context, source FinanceHistory, kind s
 		case "payments":
 			for _, p := range h.Payments {
 				if p.ID == uuid.Nil || seen[p.ID] {
-					return errors.New("invalid payment page")
+					return constants.ErrWalletPaymentPageInvalid
 				}
 				seen[p.ID] = true
 				if err := c.checkout(p); err != nil {
@@ -111,7 +112,7 @@ func (c *financialCheck) scan(ctx context.Context, source FinanceHistory, kind s
 		case "payouts":
 			for _, p := range h.Payouts {
 				if p.ID == uuid.Nil || seen[p.ID] {
-					return errors.New("invalid payout page")
+					return constants.ErrWalletPayoutPageInvalid
 				}
 				seen[p.ID] = true
 				if err := c.payout(ctx, p); err != nil {
@@ -121,7 +122,7 @@ func (c *financialCheck) scan(ctx context.Context, source FinanceHistory, kind s
 		case "deliveries":
 			for _, d := range h.Deliveries {
 				if d.ID == uuid.Nil || seen[d.ID] || d.Event == "" {
-					return errors.New("invalid delivery page")
+					return constants.ErrWalletDeliveryPageInvalid
 				}
 				seen[d.ID] = true
 				events[d.Event] = true
@@ -134,7 +135,7 @@ func (c *financialCheck) scan(ctx context.Context, source FinanceHistory, kind s
 			break
 		}
 		if len(seen) > total || len(seen)-before != h.Limit {
-			return errors.New("incomplete history")
+			return constants.ErrWalletHistoryIncomplete
 		}
 	}
 	if kind == "payouts" {

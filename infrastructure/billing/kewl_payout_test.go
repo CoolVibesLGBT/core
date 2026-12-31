@@ -47,11 +47,11 @@ func TestKewlPayoutContract(t *testing.T) {
 				w.WriteHeader(201)
 			case "2":
 				w.WriteHeader(400)
-				io.WriteString(w, `{"result":"error","message":"outbound policy rejects transfer: emergency freeze active"}`)
+				_, _ = io.WriteString(w, `{"result":"error","message":"outbound policy rejects transfer: emergency freeze active"}`)
 				return
 			case "3":
 				w.WriteHeader(503)
-				io.WriteString(w, `{"result":"error"}`)
+				_, _ = io.WriteString(w, `{"result":"error"}`)
 				return
 			case "4":
 				data["to_address"] = "different"
@@ -66,7 +66,7 @@ func TestKewlPayoutContract(t *testing.T) {
 		default:
 			t.Error("unexpected endpoint")
 		}
-		json.NewEncoder(w).Encode(map[string]any{"result": "ok", "data": data})
+		_ = json.NewEncoder(w).Encode(map[string]any{"result": "ok", "data": data})
 	}))
 	defer server.Close()
 	for name, value := range map[string]string{

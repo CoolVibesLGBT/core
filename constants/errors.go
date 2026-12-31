@@ -299,6 +299,16 @@ const (
 	ErrInvalidIP                                   ErrorCode = "INVALID_IP"
 	ErrAmountZero                                  ErrorCode = "AMOUNT_ZERO"
 	ErrAmountNegative                              ErrorCode = "AMOUNT_NEGATIVE"
+
+	// Wallet guard and reconciliation
+	ErrWalletTOTPKeyInvalid          ErrorCode = "WALLET_TOTP_KEY_INVALID"
+	ErrWalletDailyLimitInvalid       ErrorCode = "WALLET_DAILY_LIMIT_INVALID"
+	ErrWalletAddressDelayInvalid     ErrorCode = "WALLET_ADDRESS_DELAY_INVALID"
+	ErrWalletHistorySizeInconsistent ErrorCode = "WALLET_HISTORY_SIZE_INCONSISTENT"
+	ErrWalletPaymentPageInvalid      ErrorCode = "WALLET_PAYMENT_PAGE_INVALID"
+	ErrWalletPayoutPageInvalid       ErrorCode = "WALLET_PAYOUT_PAGE_INVALID"
+	ErrWalletDeliveryPageInvalid     ErrorCode = "WALLET_DELIVERY_PAGE_INVALID"
+	ErrWalletHistoryIncomplete       ErrorCode = "WALLET_HISTORY_INCOMPLETE"
 )
 
 var ErrorMessages = map[ErrorCode]string{
@@ -594,6 +604,16 @@ var ErrorMessages = map[ErrorCode]string{
 
 	// CheckIn
 	ErrFailedtoCheckIn: "Failed to check in",
+
+	// Wallet guard and reconciliation
+	ErrWalletTOTPKeyInvalid:          "KEWL_TOTP_KEY requires a base64 encoded 32-byte key",
+	ErrWalletDailyLimitInvalid:       "invalid KEWL_DAILY_LIMIT",
+	ErrWalletAddressDelayInvalid:     "KEWL_ADDRESS_DELAY_HOURS must be 1 to 720",
+	ErrWalletHistorySizeInconsistent: "inconsistent history size",
+	ErrWalletPaymentPageInvalid:      "invalid payment page",
+	ErrWalletPayoutPageInvalid:       "invalid payout page",
+	ErrWalletDeliveryPageInvalid:     "invalid delivery page",
+	ErrWalletHistoryIncomplete:       "incomplete history",
 }
 
 func (e ErrorCode) String() string {

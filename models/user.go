@@ -3,6 +3,7 @@ package models
 import (
 	"core/constants"
 	domainuser "core/domain/user"
+	"core/models/jwtclaims"
 	"core/models/media"
 	"core/models/utils"
 
@@ -11,7 +12,6 @@ import (
 
 	"time"
 
-	"github.com/golang-jwt/jwt"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/shopspring/decimal"
@@ -114,7 +114,7 @@ type User struct {
 	Subscriptions         datatypes.JSON         `gorm:"type:jsonb" json:"-"`
 	BroadcastInfo         datatypes.JSON         `gorm:"type:jsonb" json:"broadcast_info"`
 	DeletedAt             gorm.DeletedAt         `gorm:"index" json:"deleted_at,omitempty"`
-	jwt.StandardClaims
+	jwtclaims.StandardClaims
 }
 
 func (u User) MarshalJSON() ([]byte, error) {

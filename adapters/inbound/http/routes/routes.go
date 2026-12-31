@@ -17,7 +17,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/paginate"
 	"github.com/gofiber/fiber/v3/middleware/static"
-	html "github.com/gofiber/template/html/v2"
+	html "github.com/gofiber/template/html/v3"
 )
 
 func requestBodyLimit() int {

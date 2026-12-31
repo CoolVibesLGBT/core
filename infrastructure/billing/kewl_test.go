@@ -60,7 +60,7 @@ func TestKewlSignedDestinations(t *testing.T) {
 		default:
 			t.Error(r.URL.Path)
 		}
-		json.NewEncoder(w).Encode(map[string]any{"result": "ok", "data": data})
+		_ = json.NewEncoder(w).Encode(map[string]any{"result": "ok", "data": data})
 	}))
 	defer server.Close()
 	origin = server.URL

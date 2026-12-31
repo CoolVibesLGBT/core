@@ -55,7 +55,7 @@ func TestGatewayDepositNeedsSessionAndDurableBinding(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		if res.StatusCode != want || !strings.Contains(res.Header.Get("Cache-Control"), "no-store") {
 			t.Fatalf("status %d want %d, headers %v", res.StatusCode, want, res.Header)
 		}

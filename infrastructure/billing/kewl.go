@@ -131,7 +131,7 @@ func (g *Kewl) signedPost(ctx context.Context, path, key string, body []byte) ([
 	}
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	mac := hmac.New(sha256.New, []byte(g.secret))
-	fmt.Fprintf(mac, "POST\n%s\n%s\n", path, ts)
+	_, _ = fmt.Fprintf(mac, "POST\n%s\n%s\n", path, ts)
 	mac.Write(body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-API-Key", g.key)
@@ -147,7 +147,7 @@ func (g *Kewl) execute(req *http.Request) ([]byte, int, error) {
 	if err != nil {
 		return nil, 0, constants.ErrBillingUnavailable
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	return data, res.StatusCode, err
 }

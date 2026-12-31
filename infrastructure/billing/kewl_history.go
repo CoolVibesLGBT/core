@@ -57,7 +57,7 @@ func (g *Kewl) History(ctx context.Context, kind string, page int) (payment.Gate
 	if err != nil {
 		return empty, constants.ErrBillingUnavailable
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	const maxBytes = 2 << 20
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBytes+1))
 	var envelope struct {

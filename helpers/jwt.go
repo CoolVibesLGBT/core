@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
@@ -65,7 +65,7 @@ func GenerateUserJWT(userID uuid.UUID, publicID int64) (string, error) {
 	claims := &jwtclaims.UserJWTClaims{
 		UserID:   userID,
 		PublicID: publicID,
-		StandardClaims: jwt.StandardClaims{
+		StandardClaims: jwtclaims.StandardClaims{
 			Id:        uuid.NewString(),
 			ExpiresAt: now.AddDate(1, 0, 30).Unix(),
 			IssuedAt:  now.Unix(),
@@ -104,10 +104,11 @@ func DecodeUserJWT(tokenString string) (*jwtclaims.UserJWTClaims, error) {
 		return nil, errors.New("invalid token format")
 	}
 
-	parser := &jwt.Parser{
-		ValidMethods:         []string{jwt.SigningMethodHS256.Alg()},
-		SkipClaimsValidation: true,
-	}
+	// Claims are validated below with a bounded clock skew.
+	parser := jwt.NewParser(
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithoutClaimsValidation(),
+	)
 	token, err := parser.ParseWithClaims(tokenString, &jwtclaims.UserJWTClaims{}, func(token *jwt.Token) (interface{}, error) {
 		if token.Method != jwt.SigningMethodHS256 {
 			return nil, errors.New("unexpected signing method")

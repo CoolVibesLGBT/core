@@ -157,7 +157,7 @@ Mutabakat başlangıçta ve yaklaşık beş dakikada bir çalışır. Geçmiş o
 
 | Bileşen | Kullanım |
 | --- | --- |
-| Go 1.26.3 | Uygulama ve bakım komutları |
+| Go 1.27.5 | Uygulama ve bakım komutları |
 | Fiber v3 | HTTP, middleware, statik dosyalar ve HTML |
 | PostgreSQL + PostGIS | Kalıcı veri, transaction ve konumsal sorgular |
 | GORM | Veritabanı adaptörleri ve şema migrasyonları |
@@ -192,7 +192,7 @@ Bağımlılık yönleri ve kalan dönüşüm işleri [DDD denetiminde](docs/ddd-
 
 ### 1. Gereksinimler
 
-- `go.mod` ile uyumlu Go **1.26.3**.
+- `go.mod` ile uyumlu Go **1.27.5**.
 - PostgreSQL ve PostGIS; depodaki Compose ve CI yapılandırması PostgreSQL **17 / PostGIS 3.6** kullanır.
 - C derleyicisi ve CGO desteği (WebP bağımlılığı için).
 - Video işleme için PATH üzerinde `ffmpeg` ve `ffprobe`.
@@ -537,7 +537,7 @@ Bakım komutları işleri bitirip çıkar; ardından sunucuyu ayrıca başlatın
 
 **Entegrasyon testleri için yalnızca silinebilir bir PostgreSQL/PostGIS veritabanı kullanın.** Bazı testler tabloları temizler. `DATABASE_URL` değerini bu veritabanına ayarlayın, `go run . -migrate` ile şemayı oluşturun ve `TEST_DATABASE_URL="$DATABASE_URL" go test -count=1 ./...` çalıştırın. `TEST_DATABASE_URL` tanımlanmadığında sohbet, bildirim ve yakın mekân entegrasyon testleri atlanır. S3 testleri ayrıca `S3_TEST_ENDPOINT`, `S3_TEST_BUCKET`, `S3_TEST_ACCESS_KEY` ve `S3_TEST_SECRET_KEY` ile yapılandırılmış bir test depolama alanı gerektirir.
 
-CI akışı geçici PostGIS servisi üzerinde migrasyon, seed, lint, build ve test çalıştırır. Test adımı aynı veritabanını `TEST_DATABASE_URL` üzerinden kullanır. Lint sürümü workflow'da `v2.12.2` olarak sabitlenmiştir.
+CI akışı geçici PostGIS servisi üzerinde migrasyon, seed, lint, build ve test çalıştırır. Test adımı aynı veritabanını `TEST_DATABASE_URL` üzerinden kullanır. Lint sürümü workflow'da `v2.16.0` olarak sabitlenmiştir.
 
 ## Sorun giderme
 

@@ -74,7 +74,7 @@ func TestWalletSecurityAuthenticatedForm(t *testing.T) {
 			t.Fatal(err)
 		}
 		body, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if res.StatusCode != tc.status || !strings.Contains(res.Header.Get("Cache-Control"), "no-store") || strings.Contains(string(body), "123456") {
 			t.Fatalf("response %d", res.StatusCode)
 		}
@@ -111,7 +111,7 @@ func TestWithdrawalRequiresAuthenticatedOwnerAndValidQuote(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		data, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode != status || !strings.Contains(res.Header.Get("Cache-Control"), "no-store") || strings.Contains(string(data), address) {
 			t.Fatalf("status %d want %d: %s", res.StatusCode, status, data)

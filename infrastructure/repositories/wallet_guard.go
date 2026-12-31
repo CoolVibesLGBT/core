@@ -39,7 +39,7 @@ type WalletGuard struct {
 func WalletGuardFromEnv() (*WalletGuard, error) {
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("KEWL_TOTP_KEY")))
 	if err != nil || len(key) != 32 {
-		return nil, errors.New("KEWL_TOTP_KEY requires a base64 encoded 32-byte key")
+		return nil, constants.ErrWalletTOTPKeyInvalid
 	}
 	defer clear(key)
 	block, err := aes.NewCipher(key)
@@ -52,17 +52,17 @@ func WalletGuardFromEnv() (*WalletGuard, error) {
 	}
 	raw := strings.TrimSpace(os.Getenv("KEWL_DAILY_LIMIT"))
 	if !regexp.MustCompile(`^[0-9]{1,20}(\.[0-9]{1,18})?$`).MatchString(raw) {
-		return nil, errors.New("invalid KEWL_DAILY_LIMIT")
+		return nil, constants.ErrWalletDailyLimitInvalid
 	}
 	limit, err := decimal.NewFromString(raw)
 	if err != nil || wallet.ValidateMoneyRepresentation(limit) != nil || !limit.IsPositive() {
-		return nil, errors.New("invalid KEWL_DAILY_LIMIT")
+		return nil, constants.ErrWalletDailyLimitInvalid
 	}
 	hours := 24
 	if s := strings.TrimSpace(os.Getenv("KEWL_ADDRESS_DELAY_HOURS")); s != "" {
 		hours, err = strconv.Atoi(s)
 		if err != nil || hours < 1 || hours > 720 {
-			return nil, errors.New("KEWL_ADDRESS_DELAY_HOURS must be 1 to 720")
+			return nil, constants.ErrWalletAddressDelayInvalid
 		}
 	}
 	return &WalletGuard{box: box, daily: limit, delay: time.Duration(hours) * time.Hour, now: time.Now}, nil

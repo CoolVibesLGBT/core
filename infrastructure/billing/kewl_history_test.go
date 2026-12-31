@@ -16,11 +16,11 @@ func TestKewlHistory(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/api/v1/payout/history":
-			fmt.Fprintf(w, `{"result":"ok","data":{"payouts":[{"payout_id":"%s"}],"total":1,"page":1,"limit":50}}`, uuid.New())
+			_, _ = fmt.Fprintf(w, `{"result":"ok","data":{"payouts":[{"payout_id":"%s"}],"total":1,"page":1,"limit":50}}`, uuid.New())
 		case "/api/v1/payment/history":
-			fmt.Fprint(w, `{"result":"ok","data":{"payments":[],"total":0,"page":1,"limit":50}}`)
+			_, _ = fmt.Fprint(w, `{"result":"ok","data":{"payments":[],"total":0,"page":1,"limit":50}}`)
 		case "/api/v1/webhook/deliveries":
-			fmt.Fprint(w, `{"result":"ok","data":{"total":0,"page":1,"limit":50}}`)
+			_, _ = fmt.Fprint(w, `{"result":"ok","data":{"total":0,"page":1,"limit":50}}`)
 		default:
 			t.Error("unexpected path")
 		}

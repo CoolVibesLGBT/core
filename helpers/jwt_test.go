@@ -9,7 +9,7 @@ import (
 	"core/constants"
 	"core/models/jwtclaims"
 
-	"github.com/golang-jwt/jwt"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
@@ -151,12 +151,30 @@ func TestTokenHelpersRejectMissingSecret(t *testing.T) {
 	}
 }
 
+// Signed with golang-jwt v3: sessions issued before the v5 upgrade must stay
+// valid, and newly signed tokens must keep the same encoding.
+func TestUserJWTStaysCompatibleWithLegacyTokens(t *testing.T) {
+	t.Setenv(userJWTSecretEnvironmentKey, testUserJWTSecret)
+	const legacy = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmYxYzJmMGUtM2IxZC00YzU1LTlhNTUtMGQzZjViN2YyYTExIiwicHVibGljX2lkIjo0MiwiZXhwIjo0MTAyNDQ0ODAwLCJqdGkiOiJsZWdhY3ktdG9rZW4iLCJpYXQiOjE3NjcyMjU2MDAsImlzcyI6IkNPT0xWSUJFUyIsIm5iZiI6MTc2NzIyNTU3MCwic3ViIjoiQVVUSCJ9.cgUTg4jmtnub4E87vEijy7LLReg1ligBq4q-JMYIfHY"
+
+	claims, err := DecodeUserJWT(legacy)
+	if err != nil {
+		t.Fatalf("DecodeUserJWT(legacy) error = %v", err)
+	}
+	if claims.PublicID != 42 || claims.Id != "legacy-token" || claims.ExpiresAt != 4102444800 {
+		t.Fatalf("DecodeUserJWT(legacy) = %#v", claims)
+	}
+	if signed := signTestUserJWT(t, jwt.SigningMethodHS256, claims); signed != legacy {
+		t.Fatalf("token encoding changed:\n got %s\nwant %s", signed, legacy)
+	}
+}
+
 func validTestUserJWTClaims() *jwtclaims.UserJWTClaims {
 	now := time.Now().UTC()
 	return &jwtclaims.UserJWTClaims{
 		UserID:   uuid.New(),
 		PublicID: 42,
-		StandardClaims: jwt.StandardClaims{
+		StandardClaims: jwtclaims.StandardClaims{
 			ExpiresAt: now.Add(time.Hour).Unix(),
 			IssuedAt:  now.Add(-time.Minute).Unix(),
 			NotBefore: now.Add(-time.Minute).Unix(),
