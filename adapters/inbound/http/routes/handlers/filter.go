@@ -200,11 +200,7 @@ func ParseFilters(c fiber.Ctx, authUser *models.User) (types.Filter, error) {
 		if host == "" {
 			host = c.Hostname()
 		}
-		kind := models.GetDomainKind(host)
-		if kind == models.UnknownDomain {
-			kind = models.CoolVibes
-		}
-		kindValue := string(kind)
+		kindValue := string(domainuser.TenantForHost(host))
 		filter.Domain = &kindValue
 	}
 

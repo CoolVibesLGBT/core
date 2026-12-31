@@ -5,6 +5,7 @@ import (
 	"core/adapters/inbound/http/middleware"
 	"core/adapters/inbound/http/router"
 	"core/adapters/inbound/http/routes/handlers"
+	"core/adapters/inbound/http/views"
 	"core/application/ports"
 	usecases "core/application/usecases"
 	"core/constants"
@@ -17,7 +18,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/paginate"
 	"github.com/gofiber/fiber/v3/middleware/static"
-	html "github.com/gofiber/template/html/v3"
 )
 
 func requestBodyLimit() int {
@@ -90,7 +90,7 @@ func NewRouter(deps Dependencies) *Router {
 	sitemapService := deps.SitemapService
 	tg := deps.TelegramProcessor
 
-	engine := html.New("./views", ".html")
+	engine := views.New(os.DirFS("./views"), ".html")
 	r := &Router{
 		action: router.NewActionRouter(),
 		fiber: fiber.New(fiber.Config{
@@ -357,6 +357,7 @@ func NewRouter(deps Dependencies) *Router {
 
 	// WEB ROUTES
 
+	r.fiber.Use(middleware.Tenant())
 	r.fiber.Use(middleware.WebMiddleware(postService))
 	r.fiber.All("/sitemap.xml", func(c fiber.Ctx) error {
 		xml, err := sitemapService.Index(GetApiURL(c))

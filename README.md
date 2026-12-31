@@ -188,6 +188,25 @@ core/
 
 Bağımlılık yönleri ve kalan dönüşüm işleri [DDD denetiminde](docs/ddd-audit.md) açıklanır.
 
+### Tenant'a göre HTML görünümleri
+
+Tenant, isteğin host adından otomatik belirlenir. Host → tenant eşlemesi `domain/user/domain.go` içindedir; bilinmeyen hostlar `coolvibes` olarak sunulur. `X-Forwarded-Host` yalnız `TRUSTED_PROXIES` içindeki proxy'lerden kabul edilir.
+
+```text
+views/
+├── layouts/main.html                 # Ortak
+├── pages/home.html                   # Ortak
+└── tenants/
+    └── kewlswap/
+        ├── layouts/main.html         # Yalnız KewlSwap için ortak layout'un yerine geçer
+        └── pages/home.html           # İsteğe bağlı
+```
+
+- Tenant dosyası aynı yoldaki ortak dosyanın yerine geçer; tenant'ta olmayan dosya ortak `views/` dizininden gelir. Partial'lar da aynı kurala uyar.
+- Handler'lar `c.Render("pages/home", ..., "layouts/main")` çağrısını değiştirmez. Şablonlarda tenant `{{.Tenant}}` ile okunur.
+- Sayfa içeriğinin görünmesi için layout `{{embed}}` içermelidir.
+- Yeni tenant için `domain/user/domain.go` içine `DomainKind` ve hostlarını, ardından `views/tenants/<kind>/` dizinini ekleyin. Tanınmayan dizin veya bozuk şablon testte hata verir.
+
 ## Yerel kurulum
 
 ### 1. Gereksinimler

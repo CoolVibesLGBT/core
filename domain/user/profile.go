@@ -1,6 +1,7 @@
 package user
 
 import (
+	"core/helpers/validation"
 	"errors"
 	"math"
 	"net/url"
@@ -48,7 +49,7 @@ func NormalizeEmail(input string) (string, bool, error) {
 	if value == "" {
 		return "", false, nil
 	}
-	if !IsValidEmail(value) {
+	if !validation.IsValidEmail(value) {
 		return "", false, ErrInvalidEmail
 	}
 	return value, true, nil

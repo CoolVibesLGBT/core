@@ -14,6 +14,10 @@ const (
 	KewlSwap      DomainKind = "kewlswap"
 	UnknownDomain DomainKind = "unknown"
 	AllDomains    DomainKind = "all"
+
+	// DefaultTenant serves hosts that belong to no tenant, such as local or
+	// internal proxy names.
+	DefaultTenant = CoolVibes
 )
 
 var ErrInvalidDomain = errors.New("invalid domain")
@@ -72,6 +76,24 @@ func GetDomainKind(raw string) DomainKind {
 		return kind
 	}
 	return UnknownDomain
+}
+
+// TenantForHost resolves the tenant that serves a request host.
+func TenantForHost(host string) DomainKind {
+	if kind := GetDomainKind(host); kind != UnknownDomain {
+		return kind
+	}
+	return DefaultTenant
+}
+
+// IsTenant reports whether at least one host is registered for the kind.
+func IsTenant(kind DomainKind) bool {
+	for _, registered := range domainToKind {
+		if registered == kind {
+			return true
+		}
+	}
+	return false
 }
 
 func ParseDomainKind(raw string) (DomainKind, error) {
